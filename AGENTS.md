@@ -197,13 +197,22 @@ if output_file.exists():        # 파일이 한 번 생기면 영원히 자라�
 (`fetch_2021_5m.py:26`, `fetch_multicoin_data.py:22,76`, `binance_fetcher.py:159`,
 `fetch_5m_data.py:16`, `data_loader_4y.py:32`, `build_universe.py:231`).
 
-**필수 — 구간 차집합:**
+**필수 — 구간 차집합:** `tools/fetch_archive.py` 가 이 규칙의 구현체다.
 
-```python
-def fetch(symbol, interval, kind, start, end):
-    """보유 구간을 원장에서 읽고, [start, end) 에서 빠진 월/일만 받는다.
-    몇 번을 돌려도 같은 결과가 되어야 한다 (멱등)."""
+```bash
+python tools/fetch_archive.py --symbol BTCUSDT --kind klines --interval 1m \
+                              --start 2021-01-01 --end 2022-01-01
+python tools/fetch_archive.py --symbol BTCUSDT --kind metrics --start 2021-01-01 --end 2022-01-01
+python tools/fetch_archive.py ... --dry-run
 ```
+
+레이크의 보유 구간을 읽고 `[start, end)` 와의 차집합만 받는다. 몇 번을 돌려도 결과가 같다.
+
+* 한 달이 기대 봉 수의 **98% 이상**이면 보유로 본다. 거래소 점검으로 몇 봉 비는 것은
+  정상이며, 그 때문에 매번 재수집하면 멱등성이 깨진다.
+* 수집 단위와 파티션 단위는 다르다 — 월별 zip 을 받아 연별 파티션에 병합할 수 있다.
+* 기존 파티션과 병합할 때 **기존 값이 우선**한다. 받은 것으로 덮어쓰지 않는다.
+* 헤더 유무를 첫 행으로 자동 판별한다 (2021 klines 는 헤더 없음, 2021 metrics 는 있음).
 
 ---
 

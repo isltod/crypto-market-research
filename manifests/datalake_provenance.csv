@@ -2983,3 +2983,16 @@ datalake/snapshots/2026-09-06/ete__data_quality_report.csv,snapshot,,,2026-09-06
 datalake/snapshots/2026-09-06/ete__delisting_review.csv,snapshot,,,2026-09-06,,,,ete:data/universe/delisting_review.csv,PIT,,,2026-09-10 09:16
 datalake/snapshots/2026-09-06/ete__pit_universe_top30.csv,snapshot,,,2026-09-06,,,,ete:data/universe/pit_universe_top30.csv,PIT,,,2026-09-10 09:16
 datalake/snapshots/2026-09-06/ete__symbol_registry.csv,snapshot,,,2026-09-06,,,,ete:data/universe/symbol_registry.csv,PIT,,,2026-09-10 09:16
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-01.parquet,klines,BTCUSDT,1m,2021-01,44640,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-02.parquet,klines,BTCUSDT,1m,2021-02,40320,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-03.parquet,klines,BTCUSDT,1m,2021-03,44640,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-04.parquet,klines,BTCUSDT,1m,2021-04,43200,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-05.parquet,klines,BTCUSDT,1m,2021-05,44640,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-06.parquet,klines,BTCUSDT,1m,2021-06,43200,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-07.parquet,klines,BTCUSDT,1m,2021-07,44640,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-08.parquet,klines,BTCUSDT,1m,2021-08,44640,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-09.parquet,klines,BTCUSDT,1m,2021-09,43200,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-10.parquet,klines,BTCUSDT,1m,2021-10,44640,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-11.parquet,klines,BTCUSDT,1m,2021-11,43200,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-12.parquet,klines,BTCUSDT,1m,2021-12,44640,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24
+datalake/raw/binance_um/metrics/symbol=BTCUSDT/2021.parquet,metrics,BTCUSDT,5m,2021,104652,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-10 12:24

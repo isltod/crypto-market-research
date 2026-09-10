@@ -1395,6 +1395,18 @@ lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1h/2023.parquet,RAW,klines,BT
 lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1h/2024.parquet,RAW,klines,BTCUSDT,1h,2024-01-01,2024-12-31,8784,681146,timestamp
 lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1h/2025.parquet,RAW,klines,BTCUSDT,1h,2025-01-01,2025-12-31,8760,381362,timestamp
 lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1h/2026.parquet,RAW,klines,BTCUSDT,1h,2026-01-01,2026-09-05,5941,255526,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-01.parquet,RAW,klines,BTCUSDT,1m,2021-01-01,2021-01-31,44640,3138834,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-02.parquet,RAW,klines,BTCUSDT,1m,2021-02-01,2021-02-28,40320,2844799,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-03.parquet,RAW,klines,BTCUSDT,1m,2021-03-01,2021-03-31,44640,3130427,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-04.parquet,RAW,klines,BTCUSDT,1m,2021-04-01,2021-04-30,43200,3027864,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-05.parquet,RAW,klines,BTCUSDT,1m,2021-05-01,2021-05-31,44640,3203102,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-06.parquet,RAW,klines,BTCUSDT,1m,2021-06-01,2021-06-30,43200,3061399,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-07.parquet,RAW,klines,BTCUSDT,1m,2021-07-01,2021-07-31,44640,3101535,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-08.parquet,RAW,klines,BTCUSDT,1m,2021-08-01,2021-08-31,44640,3134673,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-09.parquet,RAW,klines,BTCUSDT,1m,2021-09-01,2021-09-30,43200,3034264,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-10.parquet,RAW,klines,BTCUSDT,1m,2021-10-01,2021-10-31,44640,3134948,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-11.parquet,RAW,klines,BTCUSDT,1m,2021-11-01,2021-11-30,43200,3030011,timestamp
+lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2021-12.parquet,RAW,klines,BTCUSDT,1m,2021-12-01,2021-12-31,44640,3114221,timestamp
 lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2022-01.parquet,RAW,klines,BTCUSDT,1m,2022-01-01,2022-01-31,44640,3122834,timestamp
 lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2022-02.parquet,RAW,klines,BTCUSDT,1m,2022-02-01,2022-02-28,40320,2752950,timestamp
 lake,raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2022-03.parquet,RAW,klines,BTCUSDT,1m,2022-03-01,2022-03-31,44640,2855391,timestamp
@@ -2931,6 +2943,7 @@ lake,raw/binance_um/metrics/symbol=BNBUSDT/2023.parquet,RAW,metrics,BNBUSDT,5m,2
 lake,raw/binance_um/metrics/symbol=BNBUSDT/2024.parquet,RAW,metrics,BNBUSDT,5m,2024-01-01,2024-12-31,105280,6937527,timestamp
 lake,raw/binance_um/metrics/symbol=BNBUSDT/2025.parquet,RAW,metrics,BNBUSDT,5m,2025-01-01,2025-12-31,105117,6903037,timestamp
 lake,raw/binance_um/metrics/symbol=BNBUSDT/2026.parquet,RAW,metrics,BNBUSDT,5m,2026-01-01,2026-09-05,71421,4694537,timestamp
+lake,raw/binance_um/metrics/symbol=BTCUSDT/2021.parquet,RAW,metrics,BTCUSDT,5m,2021-01-01,2021-12-31,104652,6974985,timestamp
 lake,raw/binance_um/metrics/symbol=BTCUSDT/2022.parquet,RAW,metrics,BTCUSDT,5m,2022-01-01,2022-12-31,105120,4745247,timestamp
 lake,raw/binance_um/metrics/symbol=BTCUSDT/2023.parquet,RAW,metrics,BTCUSDT,5m,2023-01-01,2023-12-31,105117,7030869,timestamp
 lake,raw/binance_um/metrics/symbol=BTCUSDT/2024.parquet,RAW,metrics,BTCUSDT,5m,2024-01-01,2024-12-31,105281,6968858,timestamp
