@@ -126,13 +126,13 @@ study_as_of = min(as_of(k) for k in 실험이_사용하는_종류)
 
 ## 6. 저장 레이아웃 — 시간축으로 append 가능해야 한다
 
-> **현재 상태: 미구축.** 아래는 앞으로 만들 구조의 명세이며, 이 저장소에 `datalake/` 는
-> 아직 존재하지 않는다. 데이터는 여전히 원본 두 저장소의 원래 경로에 있고,
-> §11 의 원장이 그 경로를 기준으로 보유 구간을 기록한다.
-> 이관을 시작하기 전에는 원장의 경로(`manifests/coverage_files.csv`)를 정답으로 삼는다.
+> **현재 상태: 구축 완료.** 원본 두 저장소의 데이터가 이관되어 있다 (2,984개 파일, 2.02GB).
+> **`datalake/` 가 이제 기준(source of truth)이다.** 원본 저장소의 경로를 직접 읽지 않는다.
+> 원본은 당분간 중복 보존되지만, 코드·문서 이관이 끝나면 정리 대상이다.
+> `datalake/` 는 `.gitignore` 대상이며, 내용은 `manifests/` 의 원장과 출처 대장으로만 추적된다.
 
 ```
-datalake/                              # ← 아직 없음. 이관 시 생성.
+datalake/
 ├── raw/binance_um/                    # 원천. 불변, 추가만.
 │   ├── klines/symbol=BTCUSDT/interval=1m/2021-03.parquet
 │   ├── funding/symbol=BTCUSDT/2021-03.parquet
@@ -144,8 +144,43 @@ manifests/                             # 커버리지 원장.
 ```
 
 **심볼당 단일 파일을 만들지 않는다.** 2021년을 소급하려면 파일 전체를 재작성해야 하고,
-그 비용 때문에 아무도 채우지 않게 된다. 월별 파티션이면 구멍 채우기가 **파일 추가**로 끝난다.
+그 비용 때문에 아무도 채우지 않게 된다. 파티션을 쪼개면 구멍 채우기가 **파일 추가**로 끝난다.
 포맷은 parquet 로 통일한다 (`.pkl` 은 pandas 버전에 묶여 장기 보관에 부적합하다).
+
+### 파티션 단위
+
+파일 하나가 대략 1~30MB 가 되도록 잡는다. 너무 잘면 스캔이 느려지고,
+너무 크면 구멍을 채울 때 전체 재작성이 되어 애초의 목적을 잃는다.
+
+| 대상 | 단위 | 파일당 크기 |
+|---|---|---|
+| klines 1m | **월별** (`2021-03.parquet`) | 약 2.4 MB |
+| klines 5m / 15m / 30m / 1h, funding, metrics | **연별** (`2021.parquet`) | 0.7 ~ 6 MB |
+| klines 1d, daily_qv | **단일** (`all.parquet`) | 약 40 KB |
+
+### 스키마 정규화
+
+같은 캔들 데이터인데 소스마다 컬럼 이름이 달랐다 —
+`qav` / `quote_asset_volume` / `quote_volume`, `num_trades` / `number_of_trades` / `count`,
+`datetime`(ISO) / `timestamp`(ms epoch) / `open_time`. 레이크에서는 하나로 통일한다.
+
+```
+klines   timestamp(tz-naive UTC, 봉 시작), open, high, low, close, volume,
+         quote_volume, trades, taker_buy_volume, taker_buy_quote_volume
+funding  timestamp, funding_rate, mark_price, interval_h
+metrics  timestamp, sum_open_interest, sum_open_interest_value,
+         count_toptrader_long_short_ratio, sum_toptrader_long_short_ratio,
+         count_long_short_ratio, sum_taker_long_short_vol_ratio
+```
+
+소스에 없는 컬럼은 `NaN` 으로 채운다. 없는 것을 없다고 표시하는 편이,
+값이 있는 척하는 것보다 낫다.
+
+### 소스 충돌 해소
+
+동일 `timestamp` 에 값이 다르면 **ARCHIVE 가 REST 를 이긴다** (§2).
+충돌 건수는 `manifests/datalake_provenance.csv` 의 `value_conflicts` 에 기록되며,
+0 이 아닌 행은 원인을 확인하기 전까지 그 구간의 분석 결과를 신뢰하지 않는다.
 
 ---
 
@@ -253,7 +288,8 @@ Train 성과는 항상 **`2021` / `2022~2023H1` 두 구간으로 쪼개서** 보
 ## 11. 원장 갱신
 
 ```bash
-python tools/coverage_ledger.py --probe
+python tools/coverage_ledger.py --probe            # datalake/ 를 스캔 (기본)
+python tools/coverage_ledger.py --probe --sources  # 원본 두 저장소를 스캔 (이관 전 상태 확인)
 ```
 
 `--probe` 는 보유 시작이 2022-01 부근인 종목에 대해 아카이브에 2021-01 파일 존재 여부를
@@ -265,6 +301,22 @@ python tools/coverage_ledger.py --probe
 | `manifests/coverage_rollup.csv` | 결손 모양별 집계 |
 | `manifests/coverage_ledger.csv` | (종류×종목×해상도) 전체. 감사용 |
 | `manifests/coverage_files.csv` | 파일 단위 감사 기록 |
+| `manifests/datalake_provenance.csv` | 파티션별 출처 대장 — 어느 원본 파일에서 왔는지, 충돌은 몇 건이었는지 |
+
+## 13. 원본 -> 레이크 이관
+
+```bash
+python tools/migrate_to_datalake.py --dry-run       # 계획만 출력
+python tools/migrate_to_datalake.py                 # 실제 이관
+python tools/migrate_to_datalake.py --kinds klines --symbols BTCUSDT
+```
+
+멱등하다. 같은 소스로 다시 돌리면 같은 파티션을 덮어쓴다. 원본은 읽기만 한다.
+
+이관 시 §6 의 스키마 정규화와 소스 충돌 해소가 함께 수행되며, 결과는 출처 대장에 남는다.
+계산으로 만들어진 파생물(`btc_5m_48w_timeline.pkl`, `cross_asset_timeline_4h/`,
+`test_df_hmm_cache.pkl`, 실험 산출물, 차트)은 이관하지 않는다.
+단 REST 로 **수집된** 캐시 CSV 는 아카이브가 못 덮는 꼬리를 갖고 있어 소스로 포함한다.
 
 ---
 

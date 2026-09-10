@@ -388,6 +388,49 @@ def probe_2021(pairs, workers=16):
     return out
 
 
+LAKE_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "datalake")
+
+
+def classify_lake(rel):
+    """datalake 레이아웃: raw/binance_um/{kind}/symbol=X[/interval=Y]/{part}.parquet"""
+    parts = rel.replace("\\", "/").split("/")
+    if parts[0] == "snapshots":
+        return dict(role="PIT", kind="snapshot", symbol="", interval="")
+    if len(parts) >= 4 and parts[0] == "raw":
+        kind, sym, itv = parts[2], "", ""
+        for seg in parts[3:]:
+            if seg.startswith("symbol="):
+                sym = seg[len("symbol="):]
+            elif seg.startswith("interval="):
+                itv = seg[len("interval="):]
+        if kind == "daily_qv":
+            itv = "1d"
+        elif kind == "metrics":
+            itv = "5m"
+        return dict(role="RAW", kind=kind, symbol=sym, interval=itv)
+    return dict(role="DERIVED", kind="unknown", symbol="", interval="")
+
+
+def scan_lake():
+    """이관된 datalake 를 스캔한다. 원본 저장소가 아닌 이쪽이 이제 기준이다."""
+    files = []
+    for dirpath, dirnames, filenames in os.walk(LAKE_ROOT):
+        for fn in filenames:
+            p = os.path.join(dirpath, fn)
+            rel = os.path.relpath(p, LAKE_ROOT).replace("\\", "/")
+            c = classify_lake(rel)
+            rec = dict(repo="lake", path=rel, size=os.path.getsize(p), **c)
+            if c["role"] == "RAW":
+                a, b, n, col = read_range(p)
+                rec.update(start=a, end=b, rows=n, time_col=col or "")
+            else:
+                rec.update(start=None, end=None, rows=0, time_col="")
+            files.append(rec)
+            if len(files) % 500 == 0:
+                print(f"  ... {len(files)}개 스캔", flush=True)
+    return files
+
+
 def scan():
     files = []
     for repo, root in REPOS.items():
@@ -644,11 +687,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--probe", action="store_true",
                     help="2022-01 에서 시작하는 종목의 2021 상장 여부를 아카이브에 조회")
+    ap.add_argument("--sources", action="store_true",
+                    help="datalake 대신 원본 두 저장소를 스캔한다 (이관 전 상태 확인용)")
     args = ap.parse_args()
     os.makedirs(OUT_DIR, exist_ok=True)
 
-    print("스캔 시작 (원본 읽기 전용)...")
-    files = scan()
+    use_lake = os.path.isdir(LAKE_ROOT) and not args.sources
+    print(f"스캔 시작 — 대상: {'datalake/' if use_lake else '원본 저장소 2곳'} (읽기 전용)...")
+    files = scan_lake() if use_lake else scan()
     print(f"파일 {len(files):,}개 스캔 완료")
     ledger = build_ledger(files, probe=args.probe)
     rollup = build_rollup(ledger)
