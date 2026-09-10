@@ -116,7 +116,7 @@ def held_by_period(kind, symbol, interval):
     return counts
 
 
-def missing_units(kind, symbol, interval, start, end, held, completeness=0.98):
+def missing_units(kind, symbol, interval, start, end, held, completeness=0.98, force_daily=False):
     """[start, end) 에서 아직 없는 수집 단위를 나열한다.
 
     한 달이 기대 봉 수의 98% 이상이면 보유로 본다 — 거래소 점검 등으로 몇 봉이
@@ -132,7 +132,7 @@ def missing_units(kind, symbol, interval, start, end, held, completeness=0.98):
     while cur <= last:
         expected = cur.days_in_month * bpd
         if held.get(str(cur), 0) < expected * completeness:
-            if kind == "metrics" or cur >= this_month:
+            if kind == "metrics" or cur >= this_month or force_daily:
                 # 일별 파일로만 존재하거나(metrics), 아직 진행 중인 달
                 d0 = max(pd.Timestamp(start), cur.start_time).normalize()
                 d1 = min(pd.Timestamp(end), cur.end_time, today).normalize()
@@ -155,19 +155,25 @@ def build_url(kind, symbol, interval, scope, period):
     raise ValueError(kind)
 
 
-def fetch(symbol, kind, interval, start, end, dry=False, workers=8):
+def fetch(symbol, kind, interval, start, end, dry=False, workers=8, quiet=False,
+          force_daily=False):
+    """force_daily: 월별 파일이 특정 날짜를 누락한 경우가 있다(MINAUSDT 2023-02 실측).
+    그럴 때 일별 파일로 내려가면 채워지는 날이 있다."""
     held = held_by_period(kind, symbol, interval)
-    units = missing_units(kind, symbol, interval, start, end, held)
-    label = interval if interval else "-"
-    print(f"[{kind}/{symbol}/{label}] {start} ~ {end}")
-    print(f"  레이크 보유 {sum(held.values()):,}행 / 받을 단위 {len(units)}개")
+    units = missing_units(kind, symbol, interval, start, end, held, force_daily=force_daily)
+    if not quiet:
+        label = interval if interval else "-"
+        print(f"[{kind}/{symbol}/{label}] {start} ~ {end}")
+        print(f"  레이크 보유 {sum(held.values()):,}행 / 받을 단위 {len(units)}개")
     if not units:
-        print("  -> 빠진 구간 없음. 아무것도 하지 않는다.")
+        if not quiet:
+            print("  -> 빠진 구간 없음. 아무것도 하지 않는다.")
         return None, 0, 0
     if dry:
-        preview = ", ".join(p for _, p in units[:3])
-        more = " ..." if len(units) > 3 else ""
-        print(f"  [DRY-RUN] {preview}{more}")
+        if not quiet:
+            preview = ", ".join(p for _, p in units[:3])
+            more = " ..." if len(units) > 3 else ""
+            print(f"  [DRY-RUN] {preview}{more}")
         return None, len(units), 0
 
     names = KLINE_RAW if kind == "klines" else (FUNDING_RAW if kind == "funding" else None)
@@ -186,15 +192,16 @@ def fetch(symbol, kind, interval, start, end, dry=False, workers=8):
                 absent.append(period)
             else:
                 frames.append(df)
-            if i % 50 == 0:
+            if i % 50 == 0 and not quiet:
                 print(f"  ... {i}/{len(units)} 다운로드", flush=True)
-    if absent:
+    if absent and not quiet:
         tail = " ..." if len(absent) > 5 else ""
         print(f"  ! 아카이브에 없음 {len(absent)}건: {absent[:5]}{tail}")
     if not frames:
         return None, len(units), len(absent)
     new = pd.concat(frames, ignore_index=True)
-    print(f"  받은 행 {len(new):,}  ({new.timestamp.min()} ~ {new.timestamp.max()})")
+    if not quiet:
+        print(f"  받은 행 {len(new):,}  ({new.timestamp.min()} ~ {new.timestamp.max()})")
     return new, len(units), len(absent)
 
 
@@ -237,20 +244,183 @@ def append_provenance(touched, kind, symbol, interval):
     return len(rows)
 
 
+def run_one(symbol, kind, interval, start, end, dry, workers, quiet=False):
+    new, n_units, n_absent = fetch(symbol, kind, interval, start, end,
+                                   dry=dry, workers=workers, quiet=quiet)
+    if dry:
+        return n_units, 0, 0          # dry 에서는 '받을 단위 수' 를 돌려준다
+    if new is None:
+        return 0, 0, n_absent
+    touched, added = merge_into_lake(new, kind, symbol, interval)
+    n = append_provenance(touched, kind, symbol, interval)
+    return len(touched), added, n_absent
+
+
+def from_ledger(dry, workers):
+    """원장에서 TARGET/PARTIAL·EMPTY 인 시리즈를 전부 채운다.
+
+    원장의 want_start/want_end 는 종목의 상장·폐지 시점이 이미 반영된 값이므로
+    (AGENTS.md §8) 그대로 쓰면 채울 수 없는 구간을 긁지 않는다.
+    """
+    lp = os.path.join(ROOT, "manifests", "coverage_ledger.csv")
+    led = pd.read_csv(lp)
+    todo = led[(led.tier_role == "TARGET")
+               & (led.status.isin(["PARTIAL", "EMPTY"]))
+               & (led.kind.isin(["klines", "funding", "metrics"]))].copy()
+    todo = todo.sort_values(["kind", "interval", "symbol"], na_position="first")
+    print(f"원장 기준 대상 {len(todo)}개 시리즈\n")
+
+    tot_parts = tot_rows = tot_absent = 0
+    failed = []
+    for i, (_, r) in enumerate(todo.iterrows(), 1):
+        itv = "" if pd.isna(r.interval) else str(r.interval)
+        if r.kind != "klines":
+            itv = "5m" if r.kind == "metrics" else ""
+        start = str(r.want_start)
+        end = (pd.Timestamp(r.want_end) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+        head = f"[{i}/{len(todo)}] {r.kind}/{r.symbol}/{itv or '-'}"
+        try:
+            parts, rows, absent = run_one(r.symbol, r.kind, itv, start, end,
+                                          dry, workers, quiet=True)
+        except Exception as e:
+            failed.append((r.kind, r.symbol, itv, f"{type(e).__name__}: {e}"))
+            print(f"{head}  ! 실패 — {type(e).__name__}: {e}", flush=True)
+            continue
+        tot_parts += parts
+        tot_rows += rows
+        tot_absent += absent
+        if dry:
+            note = f"받을 단위 {parts}개" if parts else "빠진 구간 없음"
+        else:
+            note = f"+{rows:,}행 / 파티션 {parts}개" if rows else "변화 없음"
+        extra = f" / 아카이브 없음 {absent}" if absent else ""
+        print(f"{head}  {note}{extra}", flush=True)
+
+    print(f"\n{'[DRY-RUN] ' if dry else ''}일괄 수집 완료")
+    print(f"  시리즈 {len(todo)}  ->  파티션 {tot_parts:,}개 갱신, 순증 {tot_rows:,}행")
+    print(f"  아카이브에 없어 건너뛴 단위 {tot_absent:,}개")
+    if failed:
+        print(f"  실패 {len(failed)}건:")
+        for f in failed[:10]:
+            print(f"    {f}")
+
+
+ABSENT_CSV = os.path.join(ROOT, "manifests", "archive_absent.csv")
+
+
+def verify_absent(workers=16):
+    """원장에 남은 결손 구간이 '아카이브에 실제로 없는지' 확인해 기록한다.
+
+    수집을 끝내고도 남은 구간은 두 가지 중 하나다 — 수집기 결함이거나,
+    아카이브가 원래 갖고 있지 않거나. 후자를 기록해두지 않으면 이후 모든
+    에이전트가 같은 구간을 영원히 다시 긁는다 (AGENTS.md §1 의 IMPOSSIBLE).
+    """
+    led = pd.read_csv(os.path.join(ROOT, "manifests", "coverage_ledger.csv"))
+    todo = led[(led.tier_role == "TARGET") & (led.status == "PARTIAL")]
+    print(f"확인할 결손 시리즈 {len(todo)}개\n")
+
+    checks, meta = [], []
+    for _, r in todo.iterrows():
+        itv = "" if pd.isna(r.interval) else str(r.interval)
+        if r.kind == "metrics":
+            itv = "5m"
+        elif r.kind == "funding":
+            itv = ""
+        for part in str(r.gaps).split(" | "):
+            try:
+                a, b = [pd.Timestamp(x) for x in part.split("~")]
+            except ValueError:
+                continue
+            units = []
+            if r.kind == "metrics" or (b - a).days <= 40:
+                for d in pd.date_range(a.normalize(), (b - pd.Timedelta(days=1)).normalize()):
+                    units.append(("daily", d.strftime("%Y-%m-%d")))
+            else:
+                cur, last = a.to_period("M"), (b - pd.Timedelta(days=1)).to_period("M")
+                while cur <= last:
+                    units.append(("monthly", str(cur)))
+                    cur += 1
+            # 부분 보유 월을 '월별 단위'로 조회하면 200 이 나오지만, 그 200 은
+            # 이미 갖고 있는 데이터일 뿐 결손 구간이 취득 가능하다는 뜻이 아니다.
+            # 월별 단위에만 이 제외를 적용한다 (일별 단위는 그날 자체를 묻는 것이므로 유효).
+            held = held_by_period(r.kind, r.symbol, itv)
+            units = [(sc, pe) for sc, pe in units
+                     if sc != "monthly" or held.get(pe[:7], 0) == 0][:400]
+            meta.append((r.kind, r.symbol, itv, a, b, len(checks), len(units)))
+            checks.extend((r.kind, r.symbol, itv, s, p) for s, p in units)
+
+    def probe(c):
+        kind, sym, itv, scope, period = c
+        try:
+            return requests.head(build_url(kind, sym, itv, scope, period), timeout=25).status_code
+        except Exception:
+            return None
+
+    print(f"아카이브 조회 {len(checks)}건...")
+    codes = []
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for i, code in enumerate(ex.map(probe, checks), 1):
+            codes.append(code)
+            if i % 200 == 0:
+                print(f"  ... {i}/{len(checks)}", flush=True)
+
+    rows, now = [], datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for kind, sym, itv, a, b, off, n in meta:
+        seg = codes[off:off + n]
+        if not seg:
+            continue                      # 확인할 단위가 없다 = 판정 불가. 조용히 넘어간다.
+        present = sum(1 for c in seg if c == 200)
+        if present == 0:
+            rows.append(dict(kind=kind, symbol=sym, interval=itv,
+                             start=a.strftime("%Y-%m-%d"), end=b.strftime("%Y-%m-%d"),
+                             units_checked=len(seg), verified_at=now,
+                             note="아카이브 전 단위 404 — 취득 불가"))
+        else:
+            print(f"  ! {kind}/{sym}/{itv} {a:%Y-%m-%d}~{b:%Y-%m-%d}: "
+                  f"{present}/{len(seg)} 단위가 존재한다. 수집기로 재시도 대상")
+    if rows:
+        with open(ABSENT_CSV, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            w.writeheader()
+            w.writerows(rows)
+    print(f"\n확인 불가(IMPOSSIBLE) 구간 {len(rows)}개를 "
+          f"{os.path.relpath(ABSENT_CSV, ROOT)} 에 기록했다.")
+    print("원장을 다시 생성하면 '채워야 할 구멍' 에서 제외된다.")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--symbol", required=True)
-    ap.add_argument("--kind", required=True, choices=["klines", "metrics", "funding"])
+    ap.add_argument("--from-ledger", action="store_true",
+                    help="원장의 결손 시리즈를 전부 채운다 (--symbol 등 불필요)")
+    ap.add_argument("--verify-absent", action="store_true",
+                    help="남은 결손이 아카이브에 실제로 없는지 확인해 기록한다")
+    ap.add_argument("--symbol")
+    ap.add_argument("--kind", choices=["klines", "metrics", "funding"])
     ap.add_argument("--interval", default="")
-    ap.add_argument("--start", required=True)
-    ap.add_argument("--end", required=True, help="배타적 상한 (예: 2022-01-01)")
+    ap.add_argument("--start")
+    ap.add_argument("--end", help="배타적 상한 (예: 2022-01-01)")
+    ap.add_argument("--workers", type=int, default=12)
+    ap.add_argument("--daily", action="store_true",
+                    help="월별 대신 일별 파일로 받는다 (월별이 일부 날짜를 누락한 경우)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
+
+    if a.verify_absent:
+        verify_absent(a.workers)
+        return
+    if a.from_ledger:
+        from_ledger(a.dry_run, a.workers)
+        return
+
+    for req in ("symbol", "kind", "start", "end"):
+        if not getattr(a, req):
+            ap.error(f"--{req} 가 필요하다 (또는 --from-ledger 사용)")
     if a.kind == "klines" and not a.interval:
         ap.error("--kind klines 는 --interval 이 필요하다")
     itv = a.interval if a.kind == "klines" else ("5m" if a.kind == "metrics" else "")
 
-    new, _, _ = fetch(a.symbol, a.kind, itv, a.start, a.end, dry=a.dry_run)
+    new, _, _ = fetch(a.symbol, a.kind, itv, a.start, a.end, dry=a.dry_run,
+                      workers=a.workers, force_daily=a.daily)
     if new is None or a.dry_run:
         return
     touched, added = merge_into_lake(new, a.kind, a.symbol, itv)

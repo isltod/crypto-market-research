@@ -305,6 +305,47 @@ def find_gaps(have, want_start, want_end, tol):
     return [(a, b) for a, b in gaps if b - a > tol]
 
 
+ABSENT_CSV = os.path.join(OUT_DIR, "archive_absent.csv")
+
+
+def load_absent():
+    """아카이브에 실제로 없다고 확인된 구간 (tools/fetch_archive.py --verify-absent).
+
+    이걸 결손으로 계속 보고하면 이후 모든 에이전트가 같은 구간을 영원히 다시 긁는다.
+    """
+    out = {}
+    if not os.path.exists(ABSENT_CSV):
+        return out
+    for _, r in pd.read_csv(ABSENT_CSV).iterrows():
+        itv = "" if pd.isna(r.get("interval")) else str(r["interval"])
+        key = (r["kind"], r["symbol"], itv)
+        out.setdefault(key, []).append((pd.Timestamp(r["start"]), pd.Timestamp(r["end"])))
+    return out
+
+
+def subtract_ranges(gaps, absents):
+    """결손 구간에서 '취득 불가로 확인된' 구간을 뺀다."""
+    if not absents:
+        return gaps, []
+    remaining, removed = [], []
+    for a, b in gaps:
+        pieces = [(a, b)]
+        for x, y in absents:
+            nxt = []
+            for p, q in pieces:
+                if y <= p or x >= q:
+                    nxt.append((p, q))
+                    continue
+                removed.append((max(p, x), min(q, y)))
+                if p < x:
+                    nxt.append((p, x))
+                if y < q:
+                    nxt.append((y, q))
+            pieces = nxt
+        remaining.extend(pieces)
+    return remaining, removed
+
+
 def fmt(t):
     return t.strftime("%Y-%m-%d") if t is not None and not pd.isna(t) else ""
 
@@ -529,6 +570,7 @@ def build_ledger(files, probe=False):
         "universe": {s for (k, s, i) in groups if k == "klines" and i == "15m"},
     }
     life = build_lifespans(groups, probe=probe)
+    absent_map = load_absent()
 
     rows = []
     for (kind, sym, itv), fs in sorted(groups.items()):
@@ -559,6 +601,10 @@ def build_ledger(files, probe=False):
             note = (note + " | " if note else "") + "목표 구간 없음(상장 전/폐지 후)"
         else:
             gaps = find_gaps(have, ws, we, tol) if have else [(ws, we)]
+            gaps, impossible = subtract_ranges(gaps, absent_map.get((kind, sym, itv), []))
+            gaps = [(a, b) for a, b in gaps if b - a > tol]   # 차집합 잔여 조각 제거
+            if impossible:
+                note = (note + " | " if note else "") + "아카이브 미보유 구간 제외"
             status = "COMPLETE" if not gaps else ("EMPTY" if not have else "PARTIAL")
 
         rows.append(dict(
@@ -567,6 +613,7 @@ def build_ledger(files, probe=False):
             have=fmt_ranges(have), gaps=fmt_ranges(gaps),
             gap_days=round(sum((b - a).total_seconds() for a, b in gaps) / 86400, 1),
             est_fetch_mb=est_mb(kind, itv, gaps), archive_floor=fmt(floor),
+            absent=fmt_ranges(absent_map.get((kind, sym, itv), [])),
             repos="+".join(sorted({f["repo"] for f in fs})), files=len(fs),
             rows=sum(f["rows"] for f in fs),
             size_mb=round(sum(f["size"] for f in fs) / 1e6, 1), note=note))
@@ -660,7 +707,23 @@ def write_summary(path, files, ledger, rollup):
     if len(need) > 24:
         rest = sum(r["symbol_count"] for r in need[24:])
         L.append(f"| … | | {rest}종 | 잔여 {len(need)-24}개 패턴 | `coverage_rollup.csv` 참조 |")
-    L += ["\n## 3. 취득 가능하지만 보유하지 않은 것 — 가격표\n",
+    if not need:
+        L.append("취득 가능한 구간은 모두 보유하고 있다. 채울 수 없는 구간은 §3 참조.\n")
+
+    if os.path.exists(ABSENT_CSV):
+        ab = pd.read_csv(ABSENT_CSV)
+        L += [f"\n## 3. 아카이브에 없어 채울 수 없는 구간 — {len(ab)}건\n",
+              "`tools/fetch_archive.py --verify-absent` 로 전 단위 404 를 확인한 구간이다.",
+              "**다시 채우려 시도하지 않는다.** 새 결손이 생기면 같은 명령으로 재확인한다.\n",
+              "| 종류 | 해상도 | 종목 | 구간 | 확인일 |", "|---|---|---|---|---|"]
+        for key, g in ab.groupby(["kind", "interval", "start", "end"], dropna=False):
+            kind, itv, st, en = key
+            syms = sorted(str(x) for x in g["symbol"])
+            shown = ", ".join(syms) if len(syms) <= 4 else f"{', '.join(syms[:3])} 외 {len(syms)-3}종"
+            itv_s = "—" if (isinstance(itv, float) and pd.isna(itv)) or itv == "" else itv
+            L.append(f"| {kind} | {itv_s} | {shown} | {st} ~ {en} | {g['verified_at'].iloc[0]} |")
+
+    L += ["\n## 4. 취득 가능하지만 보유하지 않은 것 — 가격표\n",
           "이 표가 없으면 에이전트는 취득 가능한 데이터를 말없이 포기한다.\n",
           "| 종류 | 상태 | 추정 용량 | 비고 |", "|---|---|---|---|"]
     for r in rollup:
@@ -711,7 +774,7 @@ def main():
 
     lp = os.path.join(OUT_DIR, "coverage_ledger.csv")
     cols = ["kind", "symbol", "interval", "tier_role", "status", "want_start", "want_end",
-            "have", "gaps", "gap_days", "est_fetch_mb", "archive_floor", "repos",
+            "have", "gaps", "absent", "gap_days", "est_fetch_mb", "archive_floor", "repos",
             "files", "rows", "size_mb", "note"]
     with open(lp, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=cols)
