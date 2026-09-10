@@ -126,8 +126,13 @@ study_as_of = min(as_of(k) for k in 실험이_사용하는_종류)
 
 ## 6. 저장 레이아웃 — 시간축으로 append 가능해야 한다
 
+> **현재 상태: 미구축.** 아래는 앞으로 만들 구조의 명세이며, 이 저장소에 `datalake/` 는
+> 아직 존재하지 않는다. 데이터는 여전히 원본 두 저장소의 원래 경로에 있고,
+> §11 의 원장이 그 경로를 기준으로 보유 구간을 기록한다.
+> 이관을 시작하기 전에는 원장의 경로(`manifests/coverage_files.csv`)를 정답으로 삼는다.
+
 ```
-datalake/
+datalake/                              # ← 아직 없음. 이관 시 생성.
 ├── raw/binance_um/                    # 원천. 불변, 추가만.
 │   ├── klines/symbol=BTCUSDT/interval=1m/2021-03.parquet
 │   ├── funding/symbol=BTCUSDT/2021-03.parquet
