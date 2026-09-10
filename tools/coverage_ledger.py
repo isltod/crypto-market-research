@@ -640,7 +640,8 @@ def write_summary(path, files, ledger, rollup):
     L = ["# 커버리지 원장 요약\n",
          f"생성: {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC  ·  "
          f"스캔 {len(files):,}개 파일  ·  보유 {held:.2f} GB\n",
-         "> 원본은 읽기 전용으로만 접근한다. 이 도구는 어떤 파일도 수정·삭제하지 않는다.\n",
+         f"> 스캔 대상: `{'datalake/' if os.path.isdir(LAKE_ROOT) else '원본 저장소 2곳'}` · "
+         "읽기 전용. 이 도구는 어떤 파일도 수정·삭제하지 않는다.\n",
          "## 1. 천장(as_of) — 상수가 아니라 계산값\n",
          "상수로 박으면 파편화가 재발한다. 매 실행마다 다시 계산된다.\n",
          "| 종류 | 일별 파일 | as_of | 아카이브 하한 |", "|---|---|---|---|"]
