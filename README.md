@@ -4,35 +4,45 @@
 
 | 원본 | 성격 |
 |---|---|
-| `E:\Devs\cabt_drl` | RADE / FLARE / M-RADE 계열. 2021년 데이터의 유일 보유처 |
-| `E:\Devs\extreme_trading_experiments` | 고레버리지 스캘핑 실험실. 2022~2026 고해상도·광종목 |
+| `E:\Devs\cabt_drl` | RADE / FLARE / M-RADE 계열. 2021년 데이터의 유일 보유처였음 |
+| `E:\Devs\extreme_trading_experiments` | 고레버리지 스캘핑 실험실. strat01~03, 알파 탐색 |
 
-두 저장소는 **읽기 전용**으로 취급한다.
-
-## 현재 진행 상태
-
-| 단계 | 상태 |
-|---|---|
-| 1. 커버리지 원장 · 데이터 규약 | **완료** |
-| 2. `datalake/` 이관 · 스키마 정규화 · parquet 파티션 | **완료** — 2,984파일 2.02GB |
-| 3. 멱등 수집기 (`tools/fetch_archive.py`) | **완료** |
-| 4. 2021년 구간 소급 | **완료** — 취득 가능한 결손 0건 (부재 29건은 검증 기록) |
-| 5. 원본 저장소의 코드·문서 이관 | 미착수 |
-| 6. 원본 중복분 정리 | 미착수 |
-
-데이터 실물은 **`datalake/` 로 복사 완료**됐다. 원본 두 저장소에도 아직 그대로 남아 있어
-당분간 중복 존재한다 — 코드·문서 이관이 끝날 때까지 원본은 건드리지 않는다.
-
-`datalake/` 는 `.gitignore` 대상이라 git 에 올라가지 않는다.
-내용은 `manifests/` 의 원장과 출처 대장으로 추적된다.
+두 저장소는 한 연구의 두 갈래이며(M-RADE 에서 합류), **읽기 전용**으로 취급한다.
 
 ## 먼저 읽을 것
 
-* **[AGENTS.md](AGENTS.md)** — 데이터 규약. 출처·`as_of`·해상도 계층·수집기 규칙·3분할 규약
-* **[manifests/coverage_summary.md](manifests/coverage_summary.md)** — 커버리지 원장 요약.
-  무엇을 갖고 있고, 어디가 비었고, 무엇을 얼마에 받을 수 있는지
+| 문서 | 무엇 | 언제 |
+|---|---|---|
+| [`AGENTS.md`](AGENTS.md) | 지켜야 할 규칙 | 매 세션 |
+| [`reference/architecture.md`](reference/architecture.md) | 왜 이 구조인가 | 구조를 바꾸려 할 때 |
+| [`reference/data-policy.md`](reference/data-policy.md) | 데이터 규칙의 근거·실측 | 규칙이 의심될 때 |
+| [`manifests/coverage_summary.md`](manifests/coverage_summary.md) | 무엇을 갖고 있고 어디가 비었나 | 데이터가 필요할 때 |
 
-데이터가 없다는 이유로 방법론을 포기하기 전에 원장을 확인한다. `IMPOSSIBLE` 만이 진짜 불가능이다.
+## 진행 상태
+
+### 데이터 — 완료
+
+| 단계 | 결과 |
+|---|---|
+| 커버리지 원장 · 데이터 규약 | 완료 |
+| `datalake/` 이관 · 스키마 정규화 · parquet 파티션 | 완료 |
+| 멱등 수집기 | 완료 |
+| 2021년 소급 | 완료 — 취득 가능한 결손 0건. 부재 29건은 검증 기록 |
+
+`datalake/` 3,107파일 2.2GB, 46,319,581행. `.gitignore` 대상이며 `manifests/` 로 추적된다.
+
+### 구조 — 설계 완료, 이관 미착수
+
+| 순서 | 작업 | 상태 |
+|---|---|---|
+| 1 | `tools/` → `platform/data/`, `research/REGISTRY.md` 뼈대 | 미착수 |
+| 2 | `research/rade/` 이관 | 미착수 |
+| 3 | `artifacts/` 규약 + `viewer/` 부활 | 미착수 |
+| 4 | `research/strat03_regime/`, `research/m_rade/`, `platform/regime/` 공용화 | 미착수 |
+| 5 | `strat01`, `strat02` | 미착수 |
+| 6 | `flare`, `alpha_exploration` 폐기 기록 | 미착수 |
+
+설계 전문과 미결 항목: [`reference/architecture.md`](reference/architecture.md)
 
 ## 원장 갱신
 
@@ -40,6 +50,5 @@
 python tools/coverage_ledger.py --probe
 ```
 
-원본 저장소를 스캔해 `manifests/` 아래 4개 산출물을 다시 만든다. 읽기 전용 동작이며
-어떤 파일도 수정·삭제하지 않는다. `--probe` 는 종목별 상장 시점을 아카이브에 직접 조회해
-미상장 구간이 결손으로 잘못 집계되는 것을 막는다.
+`datalake/` 를 스캔해 `manifests/` 산출물을 다시 만든다. 읽기 전용 동작이다.
+데이터를 수집하거나 삭제한 뒤에는 반드시 다시 돌린다.
