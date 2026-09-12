@@ -260,6 +260,26 @@ def apply_rules(g):
     return out
 
 
+def apply_two_sided(g):
+    """사후 선언 decisions/2026-09-12_two_sided_rule.md §2. z 로 거르고 초과분으로 고른다."""
+    T = {p: s2_table(g, "BTCUSDT", p).set_index(["tf_min", "lambda_pct"]) for p in ("all", "2021", "2022_23H1")}
+    real = g[(g.symbol == "BTCUSDT") & (g.variant == "real") & (g.period == "all")].set_index(["tf_min", "lambda_pct"])
+    d = pd.DataFrame({"per_day": real.per_day, "mean_net": real.mean_net, "fee": real.fee_share,
+                      "mae16": real.share_mae_gt_1p6.fillna(0),
+                      "exc_all": T["all"].excess_pct, "exc_21": T["2021"].excess_pct, "exc_22": T["2022_23H1"].excess_pct,
+                      "z_21": T["2021"].z, "z_22": T["2022_23H1"].z})
+    d["gate"] = (d.z_21.abs() > Z_GATE) & (d.z_22.abs() > Z_GATE) & (np.sign(d.exc_21) == np.sign(d.exc_22))
+    retail = (d.fee <= FEE_MAX) & (d.mae16 <= MAE_MAX)
+    out = {"n_gate": int(d.gate.sum()), "n_cells": len(d), "table": d}
+    for name, cap in (("auto", PD_AUTO), ("semi", PD_SEMI)):
+        c = d[d.gate & retail & (d.per_day <= cap)].copy()
+        c["abs_exc"] = c.exc_all.abs()
+        c = c.sort_values("abs_exc", ascending=False)
+        m = c.abs_exc.max() if len(c) else 0
+        out[name] = {"n": len(c), "top": c.head(8), "range": c[c.abs_exc >= 0.9 * m] if m else c}
+    return out
+
+
 def range_text(sel):
     if sel is None or sel.empty:
         return "해당 없음"
@@ -334,6 +354,23 @@ def write_results(g, meta, rules):
         for e in (0.5, 1.0, 1.5):
             L.append(f"- {name}, e={e}: {range_text(R[e])}")
     L.append("")
+
+    # 4b 사후 양측 규칙
+    two = apply_two_sided(g)
+    L.append("## 4b. 사후 양측 규칙 적용 ([`decisions/2026-09-12_two_sided_rule.md`](decisions/2026-09-12_two_sided_rule.md) §2 — **결과 관측 후 정한 규칙**)\n")
+    L.append(f"1. 게이트 (양 구간 |z| > {Z_GATE}, 같은 부호): {two['n_gate']}/{two['n_cells']} 셀 통과")
+    for name, label, cap in (("auto", "완전자동", PD_AUTO), ("semi", "반자동", PD_SEMI)):
+        R = two[name]
+        L.append(f"2. 개인 제약 (수수료 ≤ {FEE_MAX:.0%}, MAE>1.6% ≤ {MAE_MAX:.0%}, ≤ {cap:.0f}회/일) — **{label}**: {R['n']} 셀")
+        if R["n"]:
+            r = R["range"]
+            L.append(f"3. 초과분 절대값 최대의 90% 이상 — **{label}**: 판정 {{{', '.join(tf_label(t) for t in sorted(set(r.index.get_level_values(0))))}}} · "
+                     f"회/일 {r.per_day.min():.1f}~{r.per_day.max():.1f} · 회당 {r.mean_net.min():+.2f}~{r.mean_net.max():+.2f}%\n")
+            L.append("| 순위 | TF | λ | 회/일 | 회당 천장 | 초과분 전체 | 2021 | 22~23H1 | z 2021 | z 22~23H1 |\n|---:|:---|---:|---:|---:|---:|---:|---:|---:|---:|")
+            for i, ((tf, lam), x) in enumerate(R["top"].iterrows(), 1):
+                L.append(f"| {i} | {tf_label(tf)} | {lam:g} | {x.per_day:.1f} | {x.mean_net:+.2f}% | {x.exc_all:+.1f}% | {x.exc_21:+.1f}% | {x.exc_22:+.1f}% | {x.z_21:+.1f} | {x.z_22:+.1f} |")
+            L.append("")
+    L.append("게이트는 통과했지만 제약에서 빠진 셀 — 1h: MAE>1.6% 비율 3~4% (50배 청산선). 4h·λ≤0.3: 수수료 비중 > 10%. 1m·5m: 게이트 통과, 초과분 −5~−11% 로 범위 밖.\n")
 
     # 5 비용 민감도
     L.append("## 5. 비용 민감도 — BTCUSDT 5m\n")
