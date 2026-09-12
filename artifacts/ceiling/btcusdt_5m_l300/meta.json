@@ -1,0 +1,21 @@
+{
+  "strategy": "ceiling",
+  "run_id": "btcusdt_5m_l300",
+  "kind": "perfect_foresight_dp",
+  "symbol": "BTCUSDT",
+  "tf_min": 5,
+  "source_res_min": 1,
+  "lambda_pct": 3.0,
+  "cost_pct": 0.07,
+  "funding": true,
+  "period": {
+    "train_start": "2021-01-01 00:00:00",
+    "train_end": "2023-06-30 23:59:59"
+  },
+  "data_as_of": "2026-08-31 23:59:00",
+  "git_sha": "1dcea24",
+  "n_trades": 976,
+  "equity_unit": "단리 누적 %, 청산 시점 기준",
+  "time_semantics": "봉 시가 시각(UTC). 체결은 그 봉의 종가",
+  "generated_at": "2026-09-12 08:35:21 UTC"
+}

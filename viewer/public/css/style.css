@@ -1,0 +1,88 @@
+/* viewer — 차트가 화면 전부를 차지한다. 나머지는 상단 두 줄로 압축. */
+:root {
+  --bg: #0f172a;
+  --bar: #131c31;
+  --line: #1e293b;
+  --text: #cbd5e1;
+  --muted: #64748b;
+  --accent: #3b82f6;
+  --on: #22c55e;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 -apple-system, "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+}
+
+body { display: flex; flex-direction: column; overflow: hidden; }
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+.bar-controls { height: 44px; }
+.bar-layers { height: 30px; font-size: 12px; }
+
+.brand { font-weight: 700; font-size: 15px; color: #fff; margin-right: 8px; }
+.label { color: var(--muted); }
+.sep { color: var(--muted); }
+.spacer { flex: 1; }
+
+select, input[type="date"], button {
+  height: 30px;
+  padding: 0 8px;
+  background: #0b1220;
+  color: var(--text);
+  border: 1px solid #263248;
+  border-radius: 5px;
+  font: inherit;
+}
+select:focus, input:focus { outline: none; border-color: var(--accent); }
+#symbolSelect { min-width: 170px; font-family: ui-monospace, Consolas, monospace; }
+#intervalSelect { min-width: 90px; }
+input[type="date"] { color-scheme: dark; }
+
+button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 14px;
+}
+button:disabled { opacity: .5; cursor: default; }
+
+.hint { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.hint.error { color: #f87171; }
+
+.meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.meta b { color: #e2e8f0; font-weight: 600; }
+.meta .kv + .kv { margin-left: 12px; }
+
+.badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #14532d;
+  color: #86efac;
+}
+
+.chip {
+  padding: 2px 9px;
+  border-radius: 4px;
+  border: 1px dashed #334155;
+  color: var(--muted);
+}
+.chip.on { border-style: solid; border-color: #1f4d33; color: #86efac; }
+
+#chartContainer { flex: 1 1 auto; min-height: 0; }

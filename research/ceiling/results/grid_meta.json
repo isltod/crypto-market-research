@@ -1,0 +1,36 @@
+{
+  "git_sha": "1dcea24",
+  "data_as_of": "2026-08-31 23:59:00",
+  "cost_pct": 0.07,
+  "lambdas": [
+    0.0,
+    0.1,
+    0.3,
+    0.5,
+    0.75,
+    1.0,
+    1.5,
+    2.0,
+    3.0,
+    5.0
+  ],
+  "n_null": 5,
+  "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "ADAUSDT",
+    "BNBUSDT",
+    "DOTUSDT",
+    "LINKUSDT",
+    "LTCUSDT",
+    "NEARUSDT",
+    "AVAXUSDT",
+    "1000SHIBUSDT"
+  ],
+  "rows": 13920,
+  "generated_at": "2026-09-12 08:36:11 UTC",
+  "elapsed_s": 61
+}
