@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>viewer — datalake</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    .controls { display: grid; grid-template-columns: 2fr 1fr 1.4fr 1.4fr auto; gap: 12px; align-items: end; }
+    .controls .btn { height: 42px; }
+    .hint { color: #64748b; font-size: 0.8rem; margin-top: 6px; min-height: 1.2em; }
+    .hint.error { color: #f87171; }
+    .layers { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .layer-chip { border: 1px dashed #334155; color: #64748b; border-radius: 6px; padding: 4px 10px; font-size: 0.8rem; }
+    .kv { display: inline-flex; gap: 6px; margin-right: 16px; color: #94a3b8; font-size: 0.85rem; }
+    .kv b { color: #e2e8f0; }
+    @media (max-width: 900px) { .controls { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>viewer</h1>
+      <span id="statusBadge" class="badge">연결 중</span>
+    </header>
+
+    <div class="card">
+      <div class="controls">
+        <div class="form-group">
+          <label for="symbolInput">종목</label>
+          <input type="text" id="symbolInput" list="symbolList" value="BTCUSDT" autocomplete="off" spellcheck="false">
+          <datalist id="symbolList"></datalist>
+        </div>
+        <div class="form-group">
+          <label for="intervalSelect">해상도</label>
+          <select id="intervalSelect"></select>
+        </div>
+        <div class="form-group">
+          <label for="startInput">시작</label>
+          <input type="date" id="startInput">
+        </div>
+        <div class="form-group">
+          <label for="endInput">끝 (미포함)</label>
+          <input type="date" id="endInput">
+        </div>
+        <button id="loadBtn" class="btn">불러오기</button>
+      </div>
+      <div id="hint" class="hint"></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-info">
+          <span id="chartSymbol" class="chart-symbol-badge">—</span>
+          <span id="chartInterval" style="font-weight:600;color:#94a3b8;">—</span>
+          <span id="chartDateRange" style="color:#64748b;font-size:0.85rem;">datalake 에서 불러오면 여기에 표시됩니다</span>
+        </div>
+        <div id="chartMeta"></div>
+      </div>
+      <div id="chartContainer"></div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">레이어</h2>
+      <div class="layers">
+        <span class="layer-chip">캔들 · datalake</span>
+        <span class="layer-chip">거래량 · datalake</span>
+        <span class="layer-chip" title="artifacts/ 규약 확정 후 활성화">진입/청산 마커 · artifacts (예정)</span>
+        <span class="layer-chip" title="artifacts/ 규약 확정 후 활성화">국면 배경 · artifacts (예정)</span>
+        <span class="layer-chip" title="artifacts/ 규약 확정 후 활성화">밴드 · artifacts (예정)</span>
+        <span class="layer-chip" title="artifacts/ 규약 확정 후 활성화">자산곡선 · artifacts (예정)</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/chartManager.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

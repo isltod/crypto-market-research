@@ -31,24 +31,31 @@
 
 `datalake/` 3,107파일 2.2GB, 46,319,581행. `.gitignore` 대상이며 `manifests/` 로 추적된다.
 
-### 구조 — 설계 완료, 이관 미착수
+### 구조 — 설계 완료, 이관 진행 중
 
 | 순서 | 작업 | 상태 |
 |---|---|---|
 | 1 | `tools/` → `platform/data/`, `research/REGISTRY.md` 뼈대 | 미착수 |
-| 2 | `research/rade/` 이관 | 미착수 |
-| 3 | `artifacts/` 규약 + `viewer/` 부활 | 미착수 |
-| 4 | `research/strat03_regime/`, `research/m_rade/`, `platform/regime/` 공용화 | 미착수 |
-| 5 | `strat01`, `strat02` | 미착수 |
-| 6 | `flare`, `alpha_exploration` 폐기 기록 | 미착수 |
+| 2 | `viewer/` 데이터 뷰어 | **완료** |
+| 3 | `research/rade/` 이관 + `artifacts/` 규약 | 미착수 |
+| 4 | `viewer/` 오버레이 레이어 | 미착수 |
+| 5 | `research/strat03_regime/`, `research/m_rade/`, `platform/regime/` 공용화 | 미착수 |
+| 6 | `strat01`, `strat02` | 미착수 |
+| 7 | `flare`, `alpha_exploration` 폐기 기록 | 미착수 |
 
 설계 전문과 미결 항목: [`reference/architecture.md`](reference/architecture.md)
 
-## 원장 갱신
+## 실행
 
 ```bash
-python tools/coverage_ledger.py --probe
+# Python 도구 (원장·수집기). 루트 .venv 사용
+.venv/Scripts/python -X utf8 tools/coverage_ledger.py --probe
+
+# 뷰어. http://localhost:3000
+cd viewer && npm install && npm start
 ```
+
+### 원장 갱신
 
 `datalake/` 를 스캔해 `manifests/` 산출물을 다시 만든다. 읽기 전용 동작이다.
 데이터를 수집하거나 삭제한 뒤에는 반드시 다시 돌린다.

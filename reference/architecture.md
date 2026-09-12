@@ -1,8 +1,8 @@
 # 프로젝트 구조 설계
 
-> **최종 갱신**: 2026-09-11
-> **변경**: 최초 작성. 2026-09-10~11 구조 논의 전체를 기록.
-> **상태**: 설계 확정, 이관 미착수 (§8 참조)
+> **최종 갱신**: 2026-09-12
+> **변경**: §7-4 뷰어 데이터 연결을 DuckDB-node 로 결정. §8 이관 순서 변경(뷰어를 2번으로). 미결 항목 갱신.
+> **상태**: 설계 확정, 이관 2/7 단계 (§8 참조)
 
 이 문서는 **왜** 이 구조인가를 설명한다. **무엇**을 지켜야 하는가는 [`AGENTS.md`](../AGENTS.md)에 있다.
 규칙이 의심될 때 이 문서를 읽는다. 매 세션 읽는 문서가 아니다.
@@ -320,13 +320,38 @@ artifacts/{strategy}/{run_id}/
 └────────────────────────────────────────────┘
 ```
 
-### 7-4. 데이터 연결
+### 7-4. 데이터 연결 — DuckDB-node (결정, 2026-09-12)
 
-- **1단계 (권장)**: 실험 스크립트가 `artifacts/{run}/chart.json`에 캔들까지 포함해 내보내고 Node는 그것만 서빙. Python API 불필요. 기존 `fileListManager.js`가 거의 그대로 동작.
-- **2단계**: `datalake/`를 직접 브라우징하려면 Python 데이터 API + Node 프록시. Node가 parquet을 직접 읽는 건 가능하지만 권하지 않음.
+처음 안은 "실험 스크립트가 `chart.json`을 내보내고 Node는 정적 서빙"이었다. 이는 **실험 결과를
+볼 때는 맞지만 전략 구상용으로는 틀렸다.** 구상할 때는 종목·기간·해상도를 자유롭게 바꿔가며
+봐야 하고, 그때마다 Python으로 JSON을 뽑을 수는 없다. 뷰어의 두 목적 중 "전략 구상"을
+빠뜨린 판단이었다.
 
-살릴 것: `chartManager.js`(164줄), `index.html`, `style.css`, `fileListManager.js`.
-버릴 것: `services/binanceService.js`, `/api/data/fetch` 계열 — `platform/data/fetch_archive.py`가 대체.
+따라서 처음부터 live 조회다. 선택지 셋 중 **DuckDB-node**를 골랐다.
+
+| 방식 | 판단 |
+|---|---|
+| Python API + Node 프록시 | 확실하지만 프로세스 2개 |
+| **DuckDB-node** | Node 단일 프로세스. `npm install duckdb` 하나. parquet 직접 쿼리, 리샘플은 `time_bucket` 한 줄. **채택** |
+| Node parquet 리더 (hyparquet) | 리샘플을 직접 짜야 함 |
+
+실측: BTC 1m 3M행에서 1h 4,320봉 리샘플 133ms.
+
+**원천은 종목당 하나로 고정한다.** 같은 종목의 1h 파티션(REST 수집본)과 1m→1h 리샘플이 3개 봉에서
+다르다. 항상 가장 고해상도 파티션에서 리샘플해야 화면마다 다른 값이 보이는 일이 없다.
+원천보다 고해상도 요청은 거부한다. 한 번에 20,000봉 상한.
+
+살린 것: `chartManager.js`(`setMarkers` 포함 — 오버레이 슬롯이 이미 있었다), `style.css`.
+버린 것: `services/binanceService.js`, `dataStorageService.js`, `/api/data/fetch` 계열, `fileListManager.js`, `datePickerManager.js`(flatpickr 의존 — 네이티브 `<input type=date>` 로 대체).
+
+```
+viewer/
+├── server.js                   Express, /api + 정적
+├── services/datalakeService.js DuckDB 조회. 종목 목록·보유 구간·리샘플
+├── controllers/, routes/
+├── config/constants.js         DATALAKE_ROOT, ARTIFACTS_ROOT, MAX_CANDLES
+└── public/  index.html · js/app.js · js/chartManager.js · css/style.css
+```
 
 ---
 
@@ -337,13 +362,20 @@ artifacts/{strategy}/{run_id}/
 | 순서 | 작업 | 이유 | 상태 |
 |---|---|---|---|
 | 1 | `tools/` → `platform/data/`, `REGISTRY.md` 뼈대 | 이미 있는 것 자리 잡기 | 미착수 |
-| 2 | `research/rade/` | 유일한 운용 중 전략. 3파일 규약 실전 검증 | 미착수 |
-| 3 | `artifacts/` 규약 + 뷰어 부활 | 2번 산출물로 바로 테스트. 이후 이관을 눈으로 검증 | 미착수 |
-| 4 | `research/strat03_regime/`, `research/m_rade/`, `platform/regime/` 공용화 | 합류 지점 | 미착수 |
-| 5 | `strat01`, `strat02` | 진행 중인 것 | 미착수 |
-| 6 | `flare`, `alpha_exploration` → 폐기 기록 + `decisions/` | 문서만. 코드는 참조용 | 미착수 |
+| 2 | **`viewer/` 데이터 뷰어** — datalake 캔들, 레이어 슬롯 | 전략 구상에 지금 바로 필요. 이관과 무관 | **완료** (2026-09-12) |
+| 3 | `research/rade/` + `artifacts/` 규약 | 유일한 운용 중 전략. 3파일 규약 실전 검증 | 미착수 |
+| 4 | `viewer/` 오버레이 레이어 (마커·국면·밴드·에쿼티) | 3번 산출물로 테스트 | 미착수 |
+| 5 | `research/strat03_regime/`, `research/m_rade/`, `platform/regime/` 공용화 | 합류 지점. 뷰어로 눈 검증 | 미착수 |
+| 6 | `strat01`, `strat02` | 진행 중인 것 | 미착수 |
+| 7 | `flare`, `alpha_exploration` → 폐기 기록 + `decisions/` | 문서만. 코드는 참조용 | 미착수 |
 
-3번을 앞에 둔 이유: 뷰어가 살아나면 4~6번을 옮길 때 옮긴 게 제대로 작동하는지 눈으로 확인할 수 있다.
+**순서 변경 이력 (2026-09-12)**: 처음엔 뷰어를 RADE 이관 뒤(3번)에 뒀다. "RADE 산출물이 있어야
+뷰어를 테스트할 수 있다"는 이유였는데, 그건 이관하는 쪽의 편의였다. 뷰어의 첫 목적(전략 구상)은
+실험 산출물 없이 지금 있는 데이터만으로 성립한다. 데이터 뷰어를 먼저 만들고 오버레이는 첫 전략
+이관 후 붙이는 것으로 바꿨다. 캔들 파이프라인이 오버레이의 전제라 순서도 자연스럽다.
+
+부수 결과: 이 저장소에 `.venv` 가 없어서 `tools/` 를 다른 저장소의 venv 로 돌리고 있었다.
+뷰어 작업과 함께 루트 `.venv` 와 `requirements.txt` 를 만들어 자체 완결시켰다.
 
 두 원본 저장소는 읽기 전용 아카이브로 동결한다. `cabt_drl`은 이름이 내용과 맞지 않으므로(DRL 코드 0줄) 통합이 끝나면 저장소 이름도 정리 대상이다.
 
@@ -357,5 +389,5 @@ artifacts/{strategy}/{run_id}/
 |---|---|---|
 | `platform/` ↔ `research/` 경계 | "두 전략 이상이 쓰면 공용화". 국면 판정처럼 연구인 동시에 인프라인 것이 실제로 잘 나뉠지 미확인 | 4단계(strat03·m_rade 이관) |
 | `decisions/` vs `VERDICT.md` 내장 | 전략당 시점 문서가 한두 개뿐이면 별도 폴더 대신 VERDICT 안에 절로 넣는 것도 가능 | 2단계(rade 이관)에서 실제 개수 확인 |
-| 뷰어 데이터 연결 2단계 | 1단계(정적 JSON)로 충분한지, Python API가 필요해지는지 | 3단계 이후 실사용 |
+| 뷰어 오버레이 데이터 원천 | 캔들은 DuckDB live 조회로 결정됐다. 오버레이(artifacts/)도 DuckDB로 CSV를 읽을지, 정적 JSON으로 할지 | 3~4단계 |
 | `REGISTRY.md` 자동 생성 | 지금은 수동. `deploy/MANIFEST.md`처럼 스크립트가 만들 수 있는지 | 2단계 |
