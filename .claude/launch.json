@@ -3,8 +3,11 @@
   "configurations": [
     {
       "name": "viewer",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["server.js"],
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "cwd": "viewer",
       "port": 3000
     }

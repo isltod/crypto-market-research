@@ -7,6 +7,7 @@ class ChartManager {
     this.chart = null;
     this.candlestickSeries = null;
     this.volumeSeries = null;
+    this.candles = [];
     this.initChart();
   }
 
@@ -107,49 +108,69 @@ class ChartManager {
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(this.container);
   }
 
-  /**
-   * OHLCV 캔들 데이터 차트에 렌더링
-   * @param {Array} rawKlines - { time(초), open, high, low, close, volume } 배열
-   */
-  renderData(rawKlines) {
-    if (!this.chart || !this.candlestickSeries || !Array.isArray(rawKlines) || rawKlines.length === 0) {
-      return;
-    }
-
-    // TradingView 포맷으로 변환 (time은 초 단위 Unix timestamp)
+  /** { time(초), open, high, low, close, volume } -> Lightweight Charts 시리즈 포맷 */
+  _toSeries(candles) {
     const candleData = [];
     const volumeData = [];
-
-    rawKlines.forEach(item => {
-      // API 는 초 단위 time 을 준다. 옛 형식(ms 단위 timestamp)도 받아준다.
-      const timeInSeconds = item.time != null ? Number(item.time) : Math.floor(Number(item.timestamp) / 1000);
-
-      candleData.push({
-        time: timeInSeconds,
-        open: item.open,
-        high: item.high,
-        low: item.low,
-        close: item.close,
-      });
-
-      // 거래량 색상: 양봉이면 초록, 음봉이면 빨강
-      const isUp = item.close >= item.open;
+    for (const item of candles) {
+      const time = item.time != null ? Number(item.time) : Math.floor(Number(item.timestamp) / 1000);
+      candleData.push({ time, open: item.open, high: item.high, low: item.low, close: item.close });
       volumeData.push({
-        time: timeInSeconds,
-        value: item.volume,
-        color: isUp ? 'rgba(38, 166, 154, 0.5)' : 'rgba(239, 83, 80, 0.5)',
+        time, value: item.volume,
+        color: item.close >= item.open ? 'rgba(38, 166, 154, 0.5)' : 'rgba(239, 83, 80, 0.5)',
       });
-    });
+    }
+    return { candleData, volumeData };
+  }
 
-    // 시간 오름차순 정렬 보장
-    candleData.sort((a, b) => a.time - b.time);
-    volumeData.sort((a, b) => a.time - b.time);
-
+  /**
+   * 캔들 전체 교체. 처음 불러올 때 쓴다.
+   * 봉이 많으면 최근 일부만 보이게 두고, 나머지는 왼쪽으로 스크롤해 본다.
+   */
+  setCandles(candles, { showLast = 500 } = {}) {
+    if (!this.chart || !Array.isArray(candles)) return;
+    this.candles = [...candles].sort((a, b) => a.time - b.time);
+    const { candleData, volumeData } = this._toSeries(this.candles);
     this.candlestickSeries.setData(candleData);
     this.volumeSeries.setData(volumeData);
+    const n = this.candles.length;
+    if (n <= showLast) {
+      this.chart.timeScale().fitContent();
+    } else {
+      this.chart.timeScale().setVisibleLogicalRange({ from: n - showLast, to: n + 2 });
+    }
+  }
 
-    // 전체 차트가 한눈에 보이도록 맞춤 조정
-    this.chart.timeScale().fitContent();
+  /**
+   * 이전 구간을 앞에 붙인다. 보고 있던 위치가 그대로 유지된다.
+   * Lightweight Charts 는 setData 가 뷰를 초기화하므로, 논리 범위를 추가된 봉 수만큼 밀어 복원한다.
+   */
+  prependCandles(older) {
+    if (!this.chart || !Array.isArray(older) || older.length === 0) return 0;
+    const firstTime = this.candles.length ? this.candles[0].time : Infinity;
+    const fresh = older.filter((c) => c.time < firstTime).sort((a, b) => a.time - b.time);
+    if (fresh.length === 0) return 0;
+
+    const range = this.chart.timeScale().getVisibleLogicalRange();
+    this.candles = fresh.concat(this.candles);
+    const { candleData, volumeData } = this._toSeries(this.candles);
+    this.candlestickSeries.setData(candleData);
+    this.volumeSeries.setData(volumeData);
+    if (range) {
+      this.chart.timeScale().setVisibleLogicalRange({ from: range.from + fresh.length, to: range.to + fresh.length });
+    }
+    return fresh.length;
+  }
+
+  /** 하위 호환 — 옛 호출자용 */
+  renderData(rawKlines) { this.setCandles(rawKlines); }
+
+  /**
+   * 보이는 범위가 바뀔 때 호출. 왼쪽 끝(logical from)이 0 에 가까워지면 이전 구간을 받을 때다.
+   * @param {(range:{from:number,to:number}) => void} cb
+   */
+  onVisibleRangeChange(cb) {
+    if (this.chart) this.chart.timeScale().subscribeVisibleLogicalRangeChange(cb);
   }
 
   /**

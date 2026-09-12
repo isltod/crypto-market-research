@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const chart = new ChartManager('chartContainer');
   let symbols = new Map();
+  window.viewer = { chart };            // 콘솔 디버깅용
 
   const toDate = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
   const say = (msg, isError = false) => { hint.textContent = msg; hint.classList.toggle('error', isError); };
@@ -66,31 +67,82 @@ document.addEventListener('DOMContentLoaded', () => {
       `보유 <b>${toDate(startSec)} ~ ${toDate(endSec - 86400)}</b> · 원천 <b>${r.data.native}</b> · <b>${r.data.rows.toLocaleString()}</b>행`;
   }
 
-  // ── 2. 캔들 불러오기 ──────────────────────────────────────────────────────
+  // ── 2. 캔들 불러오기 — 최근 구간부터, 왼쪽 스크롤로 이어 받는다 ────────────
+  // 페이지 상태. 종목/해상도/기간이 바뀌면 전부 초기화된다.
+  const page = { symbol: null, interval: null, floor: null, hasMore: false, loading: false, total: 0, gen: 0 };
+
+  async function fetchKlines({ symbol, interval, start, end }) {
+    const q = new URLSearchParams({ symbol, interval });
+    if (start) q.set('start', start);
+    if (end) q.set('end', end);
+    const r = await fetch(`/api/klines?${q}`).then((x) => x.json());
+    if (!r.success) throw new Error(r.error);
+    return r;
+  }
+
+  function showMeta(meta, ms) {
+    const src = meta.resampled ? `${meta.interval} ← ${meta.native}` : meta.interval;
+    const first = chart.candles.length ? chart.candles[0].time : meta.start;
+    const last = chart.candles.length ? chart.candles[chart.candles.length - 1].time : meta.end;
+    $('chartMeta').innerHTML =
+      `<span class="kv"><b>${meta.symbol}</b> ${src}</span>` +
+      `<span class="kv">${first ? `${toDate(first)} ~ ${toDate(last)}` : '—'}</span>` +
+      `<span class="kv">봉 <b>${page.total.toLocaleString()}</b>${page.hasMore ? ' <span title="왼쪽으로 스크롤하면 더 불러옵니다">◀ 더 있음</span>' : ''}</span>` +
+      (ms != null ? `<span class="kv"><b>${ms}</b>ms</span>` : '');
+  }
+
+  /** 처음 불러오기: [start, end) 중 최근 limit 봉 */
   async function load() {
-    const symbol = symbolSelect.value;
-    const q = new URLSearchParams({ symbol, interval: intervalSelect.value, start: startInput.value, end: endInput.value });
+    const gen = ++page.gen;
+    Object.assign(page, {
+      symbol: symbolSelect.value, interval: intervalSelect.value,
+      floor: startInput.value || null, hasMore: false, loading: true, total: 0,
+    });
     loadBtn.disabled = true;
     say('불러오는 중…');
     try {
       const t0 = performance.now();
-      const r = await fetch(`/api/klines?${q}`).then((x) => x.json());
-      if (!r.success) return say(r.error, true);
-      chart.renderData(r.candles);
-      const ms = Math.round(performance.now() - t0);
-      const src = r.meta.resampled ? `${r.meta.interval} ← ${r.meta.native}` : r.meta.interval;
-      $('chartMeta').innerHTML =
-        `<span class="kv"><b>${r.meta.symbol}</b> ${src}</span>` +
-        `<span class="kv">${r.meta.start ? `${toDate(r.meta.start)} ~ ${toDate(r.meta.end)}` : '—'}</span>` +
-        `<span class="kv">봉 <b>${r.meta.count.toLocaleString()}</b></span>` +
-        `<span class="kv"><b>${ms}</b>ms</span>`;
-      say(r.meta.count ? '' : '해당 구간에 데이터가 없습니다', !r.meta.count);
+      const r = await fetchKlines({ symbol: page.symbol, interval: page.interval, start: page.floor, end: endInput.value });
+      if (gen !== page.gen) return;                       // 그 사이 다른 조회가 시작됨
+      chart.setCandles(r.candles);
+      page.total = r.candles.length;
+      page.hasMore = r.meta.has_more;
+      showMeta(r.meta, Math.round(performance.now() - t0));
+      say(r.candles.length ? '' : '해당 구간에 데이터가 없습니다', !r.candles.length);
     } catch (err) {
       say(`오류: ${err.message}`, true);
     } finally {
-      loadBtn.disabled = false;
+      if (gen === page.gen) { page.loading = false; loadBtn.disabled = false; }
     }
   }
+
+  /** 왼쪽 끝에 닿았을 때: 현재 첫 봉 이전 구간을 받아 앞에 붙인다 */
+  async function loadOlder() {
+    if (page.loading || !page.hasMore || !chart.candles.length) return;
+    const gen = page.gen;
+    page.loading = true;
+    say('이전 구간 불러오는 중…');
+    try {
+      const firstTime = chart.candles[0].time;
+      const end = new Date(firstTime * 1000).toISOString();
+      const r = await fetchKlines({ symbol: page.symbol, interval: page.interval, start: page.floor, end });
+      if (gen !== page.gen) return;
+      const added = chart.prependCandles(r.candles);
+      page.total += added;
+      page.hasMore = r.meta.has_more && added > 0;
+      showMeta(r.meta, null);
+      say('');
+    } catch (err) {
+      say(`오류: ${err.message}`, true);
+    } finally {
+      if (gen === page.gen) page.loading = false;
+    }
+  }
+
+  // 보이는 범위의 왼쪽 끝이 50봉 안쪽으로 들어오면 이전 구간을 받는다
+  chart.onVisibleRangeChange((range) => {
+    if (range && range.from < 50) loadOlder();
+  });
 
   // ── 3. 이벤트 ─────────────────────────────────────────────────────────────
   symbolSelect.addEventListener('change', async () => {

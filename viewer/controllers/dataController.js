@@ -21,12 +21,13 @@ module.exports = {
     } catch (err) { return fail(res, err, 500); }
   },
 
-  /** GET /api/klines?symbol=BTCUSDT&interval=4h&start=2021-01-01&end=2021-03-01 */
+  /** GET /api/klines?symbol=BTCUSDT&interval=4h&start=2021-01-01&end=2021-03-01&limit=5000
+   *  end 이전 최근 limit 봉. start 는 바닥. */
   async getKlines(req, res) {
-    const { symbol, interval = '1h', start, end } = req.query;
+    const { symbol, interval = '1h', start, end, limit } = req.query;
     if (!symbol) return fail(res, new Error('symbol 이 필요하다'));
     try {
-      const result = await datalake.getKlines({ symbol: symbol.toUpperCase(), interval, start, end });
+      const result = await datalake.getKlines({ symbol: symbol.toUpperCase(), interval, start, end, limit });
       return res.json({ success: true, ...result });
     } catch (err) { return fail(res, err); }
   },

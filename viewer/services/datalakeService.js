@@ -10,7 +10,7 @@
 const path = require('path');
 const fs = require('fs');
 const duckdb = require('duckdb');
-const { DATALAKE_ROOT, MAX_CANDLES } = require('../config/constants');
+const { DATALAKE_ROOT, MAX_CANDLES, DEFAULT_LIMIT } = require('../config/constants');
 
 const KLINES_ROOT = path.join(DATALAKE_ROOT, 'raw', 'binance_um', 'klines');
 const INTERVAL_MINUTES = { '1m': 1, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440 };
@@ -71,15 +71,21 @@ async function getRange(symbol) {
 
 /**
  * 캔들 조회 — 원천 해상도에서 요청 해상도로 리샘플.
+ *
+ * `end` 이전의 **최근 limit 봉**을 돌려준다. 클라이언트가 왼쪽으로 스크롤하면
+ * 첫 봉의 시각을 새 `end` 로 다시 호출해 이어 붙인다 (무한 스크롤).
+ * `start` 는 바닥 — 그 이전은 돌려주지 않는다.
+ *
  * @returns {{ candles: Array, meta: Object }}
  */
-async function getKlines({ symbol, interval, start, end }) {
+async function getKlines({ symbol, interval, start, end, limit }) {
   const entry = listSymbols().find((s) => s.symbol === symbol);
   if (!entry) throw new Error(`datalake 에 없는 종목: ${symbol}`);
   if (!(interval in DUCK_INTERVAL)) throw new Error(`지원하지 않는 해상도: ${interval}`);
   if (INTERVAL_MINUTES[interval] < INTERVAL_MINUTES[entry.native]) {
     throw new Error(`${symbol} 의 원천 해상도는 ${entry.native} 이다. ${interval} 은 만들 수 없다.`);
   }
+  const n = Math.min(Math.max(Number(limit) || DEFAULT_LIMIT, 1), MAX_CANDLES);
 
   const glob = sourceGlob(symbol, entry.native);
   const where = [];
@@ -87,22 +93,11 @@ async function getKlines({ symbol, interval, start, end }) {
   if (start) { where.push('timestamp >= ?::TIMESTAMP'); params.push(start); }
   if (end) { where.push('timestamp < ?::TIMESTAMP'); params.push(end); }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const bucket = `time_bucket(INTERVAL '${DUCK_INTERVAL[interval]}', timestamp)`;
 
-  // 먼저 몇 봉이 나올지 세어 과도한 응답을 막는다
-  const [{ n }] = await query(
-    `SELECT count(DISTINCT time_bucket(INTERVAL '${DUCK_INTERVAL[interval]}', timestamp)) AS n
-       FROM read_parquet('${glob}') ${whereSql}`, params
-  );
-  const expected = Number(n);
-  if (expected > MAX_CANDLES) {
-    throw new Error(
-      `${expected.toLocaleString()} 봉은 너무 많다 (상한 ${MAX_CANDLES.toLocaleString()}). ` +
-      `기간을 좁히거나 해상도를 키우십시오.`
-    );
-  }
-
+  // 최근 n+1 봉을 내림차순으로 받아, 하나 더 있으면 has_more
   const rows = await query(
-    `SELECT epoch(time_bucket(INTERVAL '${DUCK_INTERVAL[interval]}', timestamp))::BIGINT AS time,
+    `SELECT epoch(${bucket})::BIGINT       AS time,
             first(open  ORDER BY timestamp) AS open,
             max(high)                        AS high,
             min(low)                         AS low,
@@ -112,9 +107,10 @@ async function getKlines({ symbol, interval, start, end }) {
             sum(trades)                      AS trades,
             count(*)                         AS bars
        FROM read_parquet('${glob}') ${whereSql}
-      GROUP BY 1 ORDER BY 1`, params
+      GROUP BY 1 ORDER BY 1 DESC LIMIT ${n + 1}`, params
   );
-  const candles = rows.map(plain);
+  const hasMore = rows.length > n;
+  const candles = (hasMore ? rows.slice(0, n) : rows).map(plain).reverse();
 
   return {
     candles,
@@ -124,6 +120,8 @@ async function getKlines({ symbol, interval, start, end }) {
       count: candles.length,
       start: candles.length ? candles[0].time : null,
       end: candles.length ? candles[candles.length - 1].time : null,
+      has_more: hasMore,
+      limit: n,
     },
   };
 }
