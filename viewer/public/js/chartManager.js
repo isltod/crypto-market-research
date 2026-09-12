@@ -8,6 +8,7 @@ class ChartManager {
     this.candlestickSeries = null;
     this.volumeSeries = null;
     this.candles = [];
+    this._muted = false;
     this.initChart();
   }
 
@@ -124,42 +125,102 @@ class ChartManager {
   }
 
   /**
-   * 캔들 전체 교체. 처음 불러올 때 쓴다.
-   * 봉이 많으면 최근 일부만 보이게 두고, 나머지는 왼쪽으로 스크롤해 본다.
+   * 캔들 전체 교체.
+   * @param {'end'|'start'} view  end: 최근 showLast 봉이 보이게 / start: 처음 showLast 봉이 보이게
    */
-  setCandles(candles, { showLast = 500 } = {}) {
+  setCandles(candles, { showLast = 500, view = 'end' } = {}) {
     if (!this.chart || !Array.isArray(candles)) return;
     this.candles = [...candles].sort((a, b) => a.time - b.time);
-    const { candleData, volumeData } = this._toSeries(this.candles);
-    this.candlestickSeries.setData(candleData);
-    this.volumeSeries.setData(volumeData);
+    this._push();
     const n = this.candles.length;
-    if (n <= showLast) {
-      this.chart.timeScale().fitContent();
-    } else {
-      this.chart.timeScale().setVisibleLogicalRange({ from: n - showLast, to: n + 2 });
-    }
+    // setData 는 뷰 리셋을 다음 프레임에 적용한다. 그 뒤에 우리 범위를 적용해야 덮어써지지 않는다.
+    requestAnimationFrame(() => {
+      if (n <= showLast) this.chart.timeScale().fitContent();
+      else if (view === 'start') this.chart.timeScale().setVisibleLogicalRange({ from: -2, to: showLast });
+      else this.chart.timeScale().setVisibleLogicalRange({ from: n - showLast, to: n + 2 });
+    });
   }
 
   /**
-   * 이전 구간을 앞에 붙인다. 보고 있던 위치가 그대로 유지된다.
-   * Lightweight Charts 는 setData 가 뷰를 초기화하므로, 논리 범위를 추가된 봉 수만큼 밀어 복원한다.
+   * 버퍼를 시리즈에 반영.
+   * setData 는 뷰를 끝으로 리셋하고 그 범위 변경 콜백을 다음 프레임에 쏜다. 그 콜백이
+   * "오른쪽 끝에 닿았다"로 오인되어 불필요한 로딩을 유발하므로, 반영이 끝날 때까지 콜백을 막는다.
    */
-  prependCandles(older) {
-    if (!this.chart || !Array.isArray(older) || older.length === 0) return 0;
-    const firstTime = this.candles.length ? this.candles[0].time : Infinity;
-    const fresh = older.filter((c) => c.time < firstTime).sort((a, b) => a.time - b.time);
-    if (fresh.length === 0) return 0;
-
-    const range = this.chart.timeScale().getVisibleLogicalRange();
-    this.candles = fresh.concat(this.candles);
+  _push() {
+    this._muted = true;
     const { candleData, volumeData } = this._toSeries(this.candles);
     this.candlestickSeries.setData(candleData);
     this.volumeSeries.setData(volumeData);
+    requestAnimationFrame(() => requestAnimationFrame(() => { this._muted = false; }));
+  }
+
+  /**
+   * 이전 구간을 앞에 붙이고, 버퍼가 max 를 넘으면 오른쪽(최신)을 버린다 — 창 방식.
+   * 보고 있던 위치는 그대로다. setData 가 뷰를 초기화하므로 논리 범위를 추가된 봉 수만큼 밀어 복원한다.
+   * @returns {{added:number, dropped:number}}
+   */
+  prependCandles(older, { max = Infinity } = {}) {
+    if (!this.chart || !Array.isArray(older)) return { added: 0, dropped: 0 };
+    const firstTime = this.candles.length ? this.candles[0].time : Infinity;
+    const fresh = older.filter((c) => c.time < firstTime).sort((a, b) => a.time - b.time);
+    if (!fresh.length) return { added: 0, dropped: 0 };
+
+    const range = this.chart.timeScale().getVisibleLogicalRange();
+    let buf = fresh.concat(this.candles);
+    const dropped = Math.max(0, buf.length - max);
+    if (dropped) buf = buf.slice(0, max);
+    this.candles = buf;
+    this._push();
     if (range) {
-      this.chart.timeScale().setVisibleLogicalRange({ from: range.from + fresh.length, to: range.to + fresh.length });
+      const from = range.from + fresh.length;
+      const to = Math.min(range.to + fresh.length, buf.length + 2);
+      this.chart.timeScale().setVisibleLogicalRange({ from, to });
     }
-    return fresh.length;
+    return { added: fresh.length, dropped };
+  }
+
+  /**
+   * 이후 구간을 뒤에 붙이고, 버퍼가 max 를 넘으면 왼쪽(오래된 것)을 버린다.
+   * 왼쪽을 버린 만큼 논리 범위가 당겨지므로 그만큼 빼서 복원한다.
+   */
+  appendCandles(newer, { max = Infinity } = {}) {
+    if (!this.chart || !Array.isArray(newer)) return { added: 0, dropped: 0 };
+    const lastTime = this.candles.length ? this.candles[this.candles.length - 1].time : -Infinity;
+    const fresh = newer.filter((c) => c.time > lastTime).sort((a, b) => a.time - b.time);
+    if (!fresh.length) return { added: 0, dropped: 0 };
+
+    const range = this.chart.timeScale().getVisibleLogicalRange();
+    let buf = this.candles.concat(fresh);
+    const dropped = Math.max(0, buf.length - max);
+    if (dropped) buf = buf.slice(dropped);
+    this.candles = buf;
+    this._push();
+    if (range) {
+      this.chart.timeScale().setVisibleLogicalRange({ from: range.from - dropped, to: range.to - dropped });
+    }
+    return { added: fresh.length, dropped };
+  }
+
+  /** 보이는 범위를 봉 단위로 이동. 음수면 왼쪽. */
+  shiftView(bars) {
+    const r = this.chart && this.chart.timeScale().getVisibleLogicalRange();
+    if (!r) return;
+    this.chart.timeScale().setVisibleLogicalRange({ from: r.from + bars, to: r.to + bars });
+  }
+
+  /** 보이는 봉 수 */
+  visibleBars() {
+    const r = this.chart && this.chart.timeScale().getVisibleLogicalRange();
+    return r ? Math.max(1, Math.round(r.to - r.from)) : 300;
+  }
+
+  /** 버퍼의 처음/끝으로 이동 */
+  viewEdge(edge) {
+    const n = this.candles.length;
+    if (!n) return;
+    const w = this.visibleBars();
+    if (edge === 'start') this.chart.timeScale().setVisibleLogicalRange({ from: -2, to: w });
+    else this.chart.timeScale().setVisibleLogicalRange({ from: n - w, to: n + 2 });
   }
 
   /** 하위 호환 — 옛 호출자용 */
@@ -170,7 +231,7 @@ class ChartManager {
    * @param {(range:{from:number,to:number}) => void} cb
    */
   onVisibleRangeChange(cb) {
-    if (this.chart) this.chart.timeScale().subscribeVisibleLogicalRangeChange(cb);
+    if (this.chart) this.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => { if (!this._muted) cb(r); });
   }
 
   /**

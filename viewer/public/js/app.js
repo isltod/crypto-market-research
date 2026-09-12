@@ -19,7 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const chart = new ChartManager('chartContainer');
   let symbols = new Map();
-  window.viewer = { chart };            // 콘솔 디버깅용
+  window.viewer = { chart, page: null }; // 콘솔 디버깅용
 
   const toDate = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
   const say = (msg, isError = false) => { hint.textContent = msg; hint.classList.toggle('error', isError); };
@@ -67,12 +67,19 @@ document.addEventListener('DOMContentLoaded', () => {
       `보유 <b>${toDate(startSec)} ~ ${toDate(endSec - 86400)}</b> · 원천 <b>${r.data.native}</b> · <b>${r.data.rows.toLocaleString()}</b>행`;
   }
 
-  // ── 2. 캔들 불러오기 — 최근 구간부터, 왼쪽 스크롤로 이어 받는다 ────────────
-  // 페이지 상태. 종목/해상도/기간이 바뀌면 전부 초기화된다.
-  const page = { symbol: null, interval: null, floor: null, hasMore: false, loading: false, total: 0, gen: 0 };
+  // ── 2. 캔들 — 창(window) 방식 ─────────────────────────────────────────────
+  // 버퍼는 보이는 범위 주변 WINDOW_MAX 봉만 유지한다. 양쪽 끝에 닿으면 PAGE 봉을 이어 받고,
+  // 반대쪽을 버린다. 1분봉으로 몇 년을 훑어도 메모리와 setData 비용이 일정하다.
+  const PAGE = 5000;
+  const WINDOW_MAX = 15000;
+  const EDGE = 50;                                   // 이 봉 수 안쪽에 들어오면 다음 페이지
+  const page = window.viewer.page = {
+    symbol: null, interval: null, floor: null, ceiling: null,
+    hasOlder: false, hasNewer: false, loading: false, gen: 0,
+  };
 
-  async function fetchKlines({ symbol, interval, start, end }) {
-    const q = new URLSearchParams({ symbol, interval });
+  async function fetchKlines({ symbol, interval, start, end, dir }) {
+    const q = new URLSearchParams({ symbol, interval, limit: PAGE, dir });
     if (start) q.set('start', start);
     if (end) q.set('end', end);
     const r = await fetch(`/api/klines?${q}`).then((x) => x.json());
@@ -82,31 +89,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function showMeta(meta, ms) {
     const src = meta.resampled ? `${meta.interval} ← ${meta.native}` : meta.interval;
-    const first = chart.candles.length ? chart.candles[0].time : meta.start;
-    const last = chart.candles.length ? chart.candles[chart.candles.length - 1].time : meta.end;
+    const buf = chart.candles;
+    const span = buf.length ? `${toDate(buf[0].time)} ~ ${toDate(buf[buf.length - 1].time)}` : '—';
+    const older = page.hasOlder ? '<span title="왼쪽으로 더 있음">◀</span> ' : '';
+    const newer = page.hasNewer ? ' <span title="오른쪽으로 더 있음">▶</span>' : '';
     $('chartMeta').innerHTML =
       `<span class="kv"><b>${meta.symbol}</b> ${src}</span>` +
-      `<span class="kv">${first ? `${toDate(first)} ~ ${toDate(last)}` : '—'}</span>` +
-      `<span class="kv">봉 <b>${page.total.toLocaleString()}</b>${page.hasMore ? ' <span title="왼쪽으로 스크롤하면 더 불러옵니다">◀ 더 있음</span>' : ''}</span>` +
+      `<span class="kv">${older}${span}${newer}</span>` +
+      `<span class="kv">버퍼 <b>${buf.length.toLocaleString()}</b></span>` +
       (ms != null ? `<span class="kv"><b>${ms}</b>ms</span>` : '');
   }
 
-  /** 처음 불러오기: [start, end) 중 최근 limit 봉 */
-  async function load() {
+  /** 버퍼 교체. anchor='end' 면 천장에서 뒤로, 'start' 면 바닥에서 앞으로 */
+  async function loadFresh(anchor) {
     const gen = ++page.gen;
     Object.assign(page, {
       symbol: symbolSelect.value, interval: intervalSelect.value,
-      floor: startInput.value || null, hasMore: false, loading: true, total: 0,
+      floor: startInput.value || null, ceiling: endInput.value || null,
+      hasOlder: false, hasNewer: false, loading: true,
     });
     loadBtn.disabled = true;
     say('불러오는 중…');
     try {
       const t0 = performance.now();
-      const r = await fetchKlines({ symbol: page.symbol, interval: page.interval, start: page.floor, end: endInput.value });
-      if (gen !== page.gen) return;                       // 그 사이 다른 조회가 시작됨
-      chart.setCandles(r.candles);
-      page.total = r.candles.length;
-      page.hasMore = r.meta.has_more;
+      const dir = anchor === 'start' ? 'forward' : 'back';
+      const r = await fetchKlines({ symbol: page.symbol, interval: page.interval, start: page.floor, end: page.ceiling, dir });
+      if (gen !== page.gen) return;
+      chart.setCandles(r.candles, { view: anchor });
+      if (anchor === 'start') { page.hasNewer = r.meta.has_more; page.hasOlder = false; }
+      else { page.hasOlder = r.meta.has_more; page.hasNewer = false; }
       showMeta(r.meta, Math.round(performance.now() - t0));
       say(r.candles.length ? '' : '해당 구간에 데이터가 없습니다', !r.candles.length);
     } catch (err) {
@@ -115,23 +126,21 @@ document.addEventListener('DOMContentLoaded', () => {
       if (gen === page.gen) { page.loading = false; loadBtn.disabled = false; }
     }
   }
+  const load = () => loadFresh('end');
 
-  /** 왼쪽 끝에 닿았을 때: 현재 첫 봉 이전 구간을 받아 앞에 붙인다 */
+  /** 왼쪽 끝: 첫 봉 이전 PAGE 봉을 받아 앞에 붙이고, 넘치면 오른쪽을 버린다 */
   async function loadOlder() {
-    if (page.loading || !page.hasMore || !chart.candles.length) return;
+    if (page.loading || !page.hasOlder || !chart.candles.length) return;
     const gen = page.gen;
     page.loading = true;
-    say('이전 구간 불러오는 중…');
     try {
-      const firstTime = chart.candles[0].time;
-      const end = new Date(firstTime * 1000).toISOString();
-      const r = await fetchKlines({ symbol: page.symbol, interval: page.interval, start: page.floor, end });
+      const end = new Date(chart.candles[0].time * 1000).toISOString();
+      const r = await fetchKlines({ symbol: page.symbol, interval: page.interval, start: page.floor, end, dir: 'back' });
       if (gen !== page.gen) return;
-      const added = chart.prependCandles(r.candles);
-      page.total += added;
-      page.hasMore = r.meta.has_more && added > 0;
+      const { added, dropped } = chart.prependCandles(r.candles, { max: WINDOW_MAX });
+      page.hasOlder = r.meta.has_more && added > 0;
+      if (dropped) page.hasNewer = true;
       showMeta(r.meta, null);
-      say('');
     } catch (err) {
       say(`오류: ${err.message}`, true);
     } finally {
@@ -139,9 +148,52 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 보이는 범위의 왼쪽 끝이 50봉 안쪽으로 들어오면 이전 구간을 받는다
+  /** 오른쪽 끝: 마지막 봉 이후 PAGE 봉을 받아 뒤에 붙이고, 넘치면 왼쪽을 버린다 */
+  async function loadNewer() {
+    if (page.loading || !page.hasNewer || !chart.candles.length) return;
+    const gen = page.gen;
+    page.loading = true;
+    try {
+      const last = chart.candles[chart.candles.length - 1].time;
+      const start = new Date((last + MINUTES[page.interval] * 60) * 1000).toISOString();
+      const r = await fetchKlines({ symbol: page.symbol, interval: page.interval, start, end: page.ceiling, dir: 'forward' });
+      if (gen !== page.gen) return;
+      const { added, dropped } = chart.appendCandles(r.candles, { max: WINDOW_MAX });
+      page.hasNewer = r.meta.has_more && added > 0;
+      if (dropped) page.hasOlder = true;
+      showMeta(r.meta, null);
+    } catch (err) {
+      say(`오류: ${err.message}`, true);
+    } finally {
+      if (gen === page.gen) page.loading = false;
+    }
+  }
+
+  /** 요청 범위의 처음/끝으로. 버퍼에 없으면 새로 받는다 */
+  function jump(edge) {
+    if (edge === 'start') { if (page.hasOlder) loadFresh('start'); else chart.viewEdge('start'); }
+    else { if (page.hasNewer) loadFresh('end'); else chart.viewEdge('end'); }
+  }
+
   chart.onVisibleRangeChange((range) => {
-    if (range && range.from < 50) loadOlder();
+    if (!range) return;
+    if (range.from < EDGE) loadOlder();
+    else if (range.to > chart.candles.length - EDGE) loadNewer();
+  });
+
+  // ── 2-1. 키보드 ────────────────────────────────────────────────────────────
+  //   ← →              보이는 폭의 10% 이동
+  //   Ctrl + ← →        한 화면(보이는 폭) 이동
+  //   Ctrl+Shift + ← →  요청 범위의 처음 / 끝
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    e.preventDefault();
+    const dir = e.key === 'ArrowLeft' ? -1 : 1;
+    if (e.ctrlKey && e.shiftKey) return jump(dir < 0 ? 'start' : 'end');
+    const w = chart.visibleBars();
+    chart.shiftView(dir * (e.ctrlKey ? w : Math.max(1, Math.round(w * 0.1))));
   });
 
   // ── 3. 이벤트 ─────────────────────────────────────────────────────────────

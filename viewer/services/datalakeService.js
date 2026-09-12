@@ -70,15 +70,17 @@ async function getRange(symbol) {
 }
 
 /**
- * 캔들 조회 — 원천 해상도에서 요청 해상도로 리샘플.
+ * 캔들 조회 — 원천 해상도에서 요청 해상도로 리샘플. 양방향 페이징.
  *
- * `end` 이전의 **최근 limit 봉**을 돌려준다. 클라이언트가 왼쪽으로 스크롤하면
- * 첫 봉의 시각을 새 `end` 로 다시 호출해 이어 붙인다 (무한 스크롤).
- * `start` 는 바닥 — 그 이전은 돌려주지 않는다.
+ *   dir=back    (기본) `end` 이전의 최근 limit 봉. 왼쪽 스크롤 · 최신으로 점프
+ *   dir=forward         `start` 이후의 처음 limit 봉. 오른쪽 스크롤 · 처음으로 점프
+ *
+ * 클라이언트는 보이는 범위 주변만 버퍼에 유지하고(창 방식), 양쪽 끝에서 이 API 로
+ * 이어 받는다. `start`/`end` 는 요청 범위의 바닥·천장이다.
  *
  * @returns {{ candles: Array, meta: Object }}
  */
-async function getKlines({ symbol, interval, start, end, limit }) {
+async function getKlines({ symbol, interval, start, end, limit, dir = 'back' }) {
   const entry = listSymbols().find((s) => s.symbol === symbol);
   if (!entry) throw new Error(`datalake 에 없는 종목: ${symbol}`);
   if (!(interval in DUCK_INTERVAL)) throw new Error(`지원하지 않는 해상도: ${interval}`);
@@ -88,29 +90,51 @@ async function getKlines({ symbol, interval, start, end, limit }) {
   const n = Math.min(Math.max(Number(limit) || DEFAULT_LIMIT, 1), MAX_CANDLES);
 
   const glob = sourceGlob(symbol, entry.native);
-  const where = [];
-  const params = [];
-  if (start) { where.push('timestamp >= ?::TIMESTAMP'); params.push(start); }
-  if (end) { where.push('timestamp < ?::TIMESTAMP'); params.push(end); }
-  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const bucket = `time_bucket(INTERVAL '${DUCK_INTERVAL[interval]}', timestamp)`;
+  const order = dir === 'forward' ? 'ASC' : 'DESC';
+  const select = `
+    SELECT epoch(${bucket})::BIGINT       AS time,
+           first(open  ORDER BY timestamp) AS open,
+           max(high)                        AS high,
+           min(low)                         AS low,
+           last(close  ORDER BY timestamp)  AS close,
+           sum(volume)                      AS volume,
+           sum(quote_volume)                AS quote_volume,
+           sum(trades)                      AS trades,
+           count(*)                         AS bars
+      FROM read_parquet('${glob}')`;
 
-  // 최근 n+1 봉을 내림차순으로 받아, 하나 더 있으면 has_more
-  const rows = await query(
-    `SELECT epoch(${bucket})::BIGINT       AS time,
-            first(open  ORDER BY timestamp) AS open,
-            max(high)                        AS high,
-            min(low)                         AS low,
-            last(close  ORDER BY timestamp)  AS close,
-            sum(volume)                      AS volume,
-            sum(quote_volume)                AS quote_volume,
-            sum(trades)                      AS trades,
-            count(*)                         AS bars
-       FROM read_parquet('${glob}') ${whereSql}
-      GROUP BY 1 ORDER BY 1 DESC LIMIT ${n + 1}`, params
-  );
+  async function run(startTs, endTs) {
+    const where = [];
+    const params = [];
+    if (startTs) { where.push('timestamp >= ?::TIMESTAMP'); params.push(startTs); }
+    if (endTs) { where.push('timestamp < ?::TIMESTAMP'); params.push(endTs); }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    // n+1 봉을 받아 하나 더 있으면 has_more
+    return query(`${select} ${whereSql} GROUP BY 1 ORDER BY 1 ${order} LIMIT ${n + 1}`, params);
+  }
+
+  // 빠른 경로: 요청 봉 수의 2배 폭만 스캔한다. 매번 전 구간(수년)을 훑어 LIMIT 를 고르면
+  // 1분봉에서 페이지당 700ms 가 걸린다. 결손·거래중단으로 그 폭 안에 n+1 봉이 안 차면
+  // 정확성을 위해 전 구간으로 다시 조회한다.
+  const spanMs = (n + 1) * INTERVAL_MINUTES[interval] * 60 * 1000 * 2;
+  let rows = null;
+  if (dir === 'back' && end) {
+    const narrowStart = new Date(new Date(end).getTime() - spanMs).toISOString();
+    const lo = start && new Date(start) > new Date(narrowStart) ? start : narrowStart;
+    rows = await run(lo, end);
+    if (rows.length <= n && lo !== start) rows = null;        // 폭 안에 안 참 → 전 구간
+  } else if (dir === 'forward' && start) {
+    const narrowEnd = new Date(new Date(start).getTime() + spanMs).toISOString();
+    const hi = end && new Date(end) < new Date(narrowEnd) ? end : narrowEnd;
+    rows = await run(start, hi);
+    if (rows.length <= n && hi !== end) rows = null;
+  }
+  if (rows === null) rows = await run(start, end);
+
   const hasMore = rows.length > n;
-  const candles = (hasMore ? rows.slice(0, n) : rows).map(plain).reverse();
+  const page = (hasMore ? rows.slice(0, n) : rows).map(plain);
+  const candles = dir === 'forward' ? page : page.reverse();
 
   return {
     candles,
@@ -121,6 +145,7 @@ async function getKlines({ symbol, interval, start, end, limit }) {
       start: candles.length ? candles[0].time : null,
       end: candles.length ? candles[candles.length - 1].time : null,
       has_more: hasMore,
+      dir,
       limit: n,
     },
   };
