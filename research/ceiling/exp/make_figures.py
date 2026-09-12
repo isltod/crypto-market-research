@@ -45,7 +45,8 @@ DIV = LinearSegmentedColormap.from_list("div", ["#2a78d6", "#f0efec", "#e34948"]
 TEXT2 = "#52514e"
 
 E_GRID = [0.25, 0.5, 1.0, 1.5, 2.0]
-FEE_MAX, MAE_MAX, PD_AUTO, PD_SEMI = 0.10, 0.02, 20.0, 5.0
+FEE_MAX, PD_AUTO, PD_SEMI = 0.10, 20.0, 5.0
+MAE_MAX = None   # 레버리지 제약 철회 (decisions/2026-09-12_no_leverage_constraint.md). MAE 는 보고만
 S1_RANGE = 0.70
 Z_GATE = 2.0
 
@@ -237,7 +238,7 @@ def apply_rules(g):
     out["gate_both"] = list(cells[gate_both.fillna(False)])
     out["neg_both"] = list(cells[((z21.z.reindex(cells) < -Z_GATE) & (z22.z.reindex(cells) < -Z_GATE)).fillna(False)])
     real = g[(g.symbol == "BTCUSDT") & (g.variant == "real") & (g.period == "all")].set_index(["tf_min", "lambda_pct"])
-    filt = (real.fee_share <= FEE_MAX) & (real.share_mae_gt_1p6.fillna(0) <= MAE_MAX)
+    filt = (real.fee_share <= FEE_MAX)
     out["filter_auto"] = list(real.index[filt & (real.per_day <= PD_AUTO)])
     out["filter_semi"] = list(real.index[filt & (real.per_day <= PD_SEMI)])
 
@@ -269,7 +270,7 @@ def apply_two_sided(g):
                       "exc_all": T["all"].excess_pct, "exc_21": T["2021"].excess_pct, "exc_22": T["2022_23H1"].excess_pct,
                       "z_21": T["2021"].z, "z_22": T["2022_23H1"].z})
     d["gate"] = (d.z_21.abs() > Z_GATE) & (d.z_22.abs() > Z_GATE) & (np.sign(d.exc_21) == np.sign(d.exc_22))
-    retail = (d.fee <= FEE_MAX) & (d.mae16 <= MAE_MAX)
+    retail = (d.fee <= FEE_MAX)
     out = {"n_gate": int(d.gate.sum()), "n_cells": len(d), "table": d}
     for name, cap in (("auto", PD_AUTO), ("semi", PD_SEMI)):
         c = d[d.gate & retail & (d.per_day <= cap)].copy()
@@ -341,7 +342,7 @@ def write_results(g, meta, rules):
              + (f" → {', '.join(f'{tf_label(t)}·λ{l:g}' for t, l in rules['gate_both'])}" if rules["gate_both"] else " → **없음**"))
     L.append(f"   - 참고: 양 구간 모두 z < −{Z_GATE} (실제가 대조군보다 **낮음**) 인 셀 {len(rules['neg_both'])}개. "
              "게이트는 단측이므로 선정에 쓰지 않는다. 해석은 VERDICT.")
-    L.append(f"3. **제약 필터** (수수료 비중 ≤ {FEE_MAX:.0%}, MAE>1.6% ≤ {MAE_MAX:.0%}) — 완전자동(≤{PD_AUTO:.0f}회/일) {len(rules['filter_auto'])} 셀, "
+    L.append(f"3. **제약 필터** (수수료 비중 ≤ {FEE_MAX:.0%}; MAE 제약은 철회) — 완전자동(≤{PD_AUTO:.0f}회/일) {len(rules['filter_auto'])} 셀, "
              f"반자동(≤{PD_SEMI:.0f}회/일) {len(rules['filter_semi'])} 셀")
     for label, name in [("auto", "완전자동"), ("semi", "반자동")]:
         R = rules["ranges"][label]
@@ -361,7 +362,7 @@ def write_results(g, meta, rules):
     L.append(f"1. 게이트 (양 구간 |z| > {Z_GATE}, 같은 부호): {two['n_gate']}/{two['n_cells']} 셀 통과")
     for name, label, cap in (("auto", "완전자동", PD_AUTO), ("semi", "반자동", PD_SEMI)):
         R = two[name]
-        L.append(f"2. 개인 제약 (수수료 ≤ {FEE_MAX:.0%}, MAE>1.6% ≤ {MAE_MAX:.0%}, ≤ {cap:.0f}회/일) — **{label}**: {R['n']} 셀")
+        L.append(f"2. 개인 제약 (수수료 ≤ {FEE_MAX:.0%}, ≤ {cap:.0f}회/일; MAE 제약 철회) — **{label}**: {R['n']} 셀")
         if R["n"]:
             r = R["range"]
             L.append(f"3. 초과분 절대값 최대의 90% 이상 — **{label}**: 판정 {{{', '.join(tf_label(t) for t in sorted(set(r.index.get_level_values(0))))}}} · "
