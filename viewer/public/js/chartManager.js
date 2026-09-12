@@ -23,9 +23,10 @@ class ChartManager {
     this.container.innerHTML = '';
 
     // 차트 생성 (다크 테마 및 로컬 타임존 포맷터 적용)
+    // 컨테이너가 남는 화면 전부를 차지하므로 높이도 컨테이너에서 가져온다
     this.chart = LightweightCharts.createChart(this.container, {
       width: this.container.clientWidth,
-      height: 450,
+      height: this.container.clientHeight,
       layout: {
         background: { color: '#131722' },
         textColor: '#d1d4dc',
@@ -96,12 +97,14 @@ class ChartManager {
       },
     });
 
-    // 창 크기 조절 시 자동 리사이징
-    window.addEventListener('resize', () => {
+    // 창 크기 조절 시 자동 리사이징 (가로·세로 모두)
+    const resize = () => {
       if (this.chart && this.container) {
-        this.chart.applyOptions({ width: this.container.clientWidth });
+        this.chart.applyOptions({ width: this.container.clientWidth, height: this.container.clientHeight });
       }
-    });
+    };
+    window.addEventListener('resize', resize);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(this.container);
   }
 
   /**

@@ -1,265 +1,88 @@
+/* viewer — 차트가 화면 전부를 차지한다. 나머지는 상단 두 줄로 압축. */
 :root {
-  --bg-primary: #0f172a;
-  --bg-secondary: #1e293b;
-  --bg-card: #334155;
-  --accent-color: #6366f1;
-  --accent-hover: #4f46e5;
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --border-color: #475569;
-  --success-color: #10b981;
-  --warning-bg: #f59e0b;
-  --warning-text: #78350f;
-  --danger-color: #ef4444;
+  --bg: #0f172a;
+  --bar: #131c31;
+  --line: #1e293b;
+  --text: #cbd5e1;
+  --muted: #64748b;
+  --accent: #3b82f6;
+  --on: #22c55e;
 }
 
-* {
-  box-sizing: border-box;
+* { box-sizing: border-box; }
+
+html, body {
   margin: 0;
-  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 -apple-system, "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
 }
 
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  background-color: var(--bg-primary);
-  color: var(--text-main);
-  padding: 24px;
-  line-height: 1.5;
-}
+body { display: flex; flex-direction: column; overflow: hidden; }
 
-.container {
-  max-width: 1000px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-header {
-  background-color: var(--bg-secondary);
-  padding: 20px 24px;
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-h1 {
-  font-size: 1.5rem;
-  color: var(--text-main);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.badge {
-  background-color: var(--success-color);
-  color: #000;
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 2px 10px;
-  border-radius: 9999px;
-}
-
-.card {
-  background-color: var(--bg-secondary);
-  padding: 24px;
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-}
-
-.card-title {
-  font-size: 1.1rem;
-  margin-bottom: 16px;
-  color: #cbd5e1;
-  border-bottom: 1px solid var(--border-color);
-  padding-bottom: 8px;
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-label {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
-input, select {
-  background-color: var(--bg-main);
-  border: 1px solid var(--border-color);
-  color: var(--text-main);
-  padding: 10px 14px;
-  border-radius: 6px;
-  font-size: 0.95rem;
-  outline: none;
-  transition: border-color 0.2s;
-  width: 100%;
-}
-
-input[type="datetime-local"] {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  color-scheme: dark;
-  min-width: 210px;
-}
-
-input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.8);
-  cursor: pointer;
-  margin-left: 4px;
-}
-
-input:focus, select:focus {
-  border-color: var(--primary-color);
-}
-
-.btn {
-  background-color: var(--accent-color);
-  color: #fff;
-  border: none;
-  padding: 10px 20px;
-  font-weight: 600;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.2s, transform 0.1s;
-}
-
-.btn:hover {
-  background-color: var(--accent-hover);
-}
-
-.btn:active {
-  transform: scale(0.98);
-}
-
-.btn-danger {
-  background-color: var(--danger-color);
-  padding: 4px 10px;
-  font-size: 0.8rem;
-}
-
-.btn-secondary {
-  background-color: #475569;
-  padding: 4px 10px;
-  font-size: 0.8rem;
-}
-
-.btn-secondary:hover {
-  background-color: #64748b;
-}
-
-/* 차트 뷰어 영역 */
-.chart-card {
-  background-color: var(--bg-secondary);
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  overflow: hidden;
-}
-
-.chart-header {
-  padding: 16px 20px;
-  background-color: #1e293b;
-  border-bottom: 1px solid var(--border-color);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.chart-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 0.95rem;
-}
-
-.chart-symbol-badge {
-  background-color: #3b82f6;
-  color: #fff;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 0.85rem;
-}
-
-#chartContainer {
-  width: 100%;
-  height: 450px;
-  position: relative;
-}
-
-/* 수집 미달 경고 토스트 팝업 (개선안 2) */
-.toast-warning {
-  background-color: #fef3c7;
-  border-left: 6px solid var(--warning-bg);
-  color: var(--warning-text);
-  padding: 16px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-  display: none;
-  animation: slideDown 0.3s ease-out;
-}
-
-.toast-warning.show {
-  display: block;
-}
-
-.toast-header {
-  font-weight: 700;
+.bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  padding: 0 12px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
 }
+.bar-controls { height: 44px; }
+.bar-layers { height: 30px; font-size: 12px; }
 
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
+.brand { font-weight: 700; font-size: 15px; color: #fff; margin-right: 8px; }
+.label { color: var(--muted); }
+.sep { color: var(--muted); }
+.spacer { flex: 1; }
+
+select, input[type="date"], button {
+  height: 30px;
+  padding: 0 8px;
+  background: #0b1220;
+  color: var(--text);
+  border: 1px solid #263248;
+  border-radius: 5px;
+  font: inherit;
 }
+select:focus, input:focus { outline: none; border-color: var(--accent); }
+#symbolSelect { min-width: 170px; font-family: ui-monospace, Consolas, monospace; }
+#intervalSelect { min-width: 90px; }
+input[type="date"] { color-scheme: dark; }
 
-/* 데이터 테이블 */
-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 10px;
-  font-size: 0.9rem;
-}
-
-th, td {
-  padding: 12px 14px;
-  text-align: left;
-  border-bottom: 1px solid var(--border-color);
-}
-
-th {
-  background-color: var(--bg-card);
-  color: var(--text-main);
+button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
   font-weight: 600;
+  cursor: pointer;
+  padding: 0 14px;
+}
+button:disabled { opacity: .5; cursor: default; }
+
+.hint { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.hint.error { color: #f87171; }
+
+.meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.meta b { color: #e2e8f0; font-weight: 600; }
+.meta .kv + .kv { margin-left: 12px; }
+
+.badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #14532d;
+  color: #86efac;
 }
 
-tr:hover {
-  background-color: rgba(255, 255, 255, 0.03);
+.chip {
+  padding: 2px 9px;
+  border-radius: 4px;
+  border: 1px dashed #334155;
+  color: var(--muted);
 }
+.chip.on { border-style: solid; border-color: #1f4d33; color: #86efac; }
 
-.result-json {
-  background-color: #090d16;
-  color: #38bdf8;
-  padding: 14px;
-  border-radius: 6px;
-  font-family: monospace;
-  font-size: 0.85rem;
-  max-height: 250px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  margin-top: 15px;
-}
+#chartContainer { flex: 1 1 auto; min-height: 0; }
