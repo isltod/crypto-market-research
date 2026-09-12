@@ -10,3 +10,5 @@ requests==2.34.2
 six==1.17.0
 tzdata==2026.3
 urllib3==2.7.0
+numba==0.67.0
+matplotlib==3.10.9
