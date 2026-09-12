@@ -1,6 +1,6 @@
 # ceiling — 판정
 
-> **초안 (2026-09-12, 에이전트 작성 · 사용자 승인 대기).** 규약상 VERDICT 는 사람이 쓴다. 승인 시 이 줄을 지운다.
+> 판정 2026-09-12.
 > 근거: [`RESULTS.md`](RESULTS.md) · 규칙: [`decisions/2026-09-12_pre_declaration.md`](decisions/2026-09-12_pre_declaration.md)
 
 ## 0. 쉬운 요약
