@@ -74,7 +74,9 @@ BTCUSDT 1m / 메이저 12종 5m / 유니버스 231종 15m / 전 종목 1d.
 
 ### 6. 저장 레이아웃
 
-`datalake/raw/binance_um/{kind}/symbol=X[/interval=Y]/{partition}.parquet`
+`datalake/raw/binance_{market}/{kind}/symbol=X[/interval=Y]/{partition}.parquet`
+`market` 는 `um`(USDT-M 무기한, 기본) 또는 `spot`(현물, klines 만). 시장이 다른 데이터를 같은 루트에 섞지 않는다.
+현물은 무기한 아카이브(2019-12-31 시작) 이전 구간을 잇기 위한 것이며, 현재 BTCUSDT 1m·5m 2017-08-17 ~ 2020-12 만 보유한다 (무기한도 같은 구간의 1m·5m 을 2020 부터 보유). `fetch_archive.py --market spot`.
 1m 은 월별, 1d 는 단일, 그 외 연별. 심볼당 단일 파일을 만들지 않는다.
 스키마는 정규화한다 (`timestamp, open, high, low, close, volume, quote_volume, trades, taker_buy_volume, taker_buy_quote_volume`). 없는 컬럼은 NaN.
 동일 timestamp 충돌은 ARCHIVE > REST. 충돌 건수는 출처 대장에 기록되며 0 이 아닌 구간은 신뢰하지 않는다.
@@ -104,6 +106,7 @@ python platform/data/fetch_archive.py --verify-absent      # 남은 결손이 �
 | Train | 2021-01-01 ~ 2023-06-30 | 발굴, 파라미터 탐색 |
 | Validation | 2023-07-01 ~ 2024-12-31 | 최종 1개 선택. 재튜닝 금지 |
 | Test (봉인) | 2025-01-01 ~ | 사용자 명시적 승인 시 단 1회 |
+| Pre-Train (별도) | 2017-08-17 ~ 2020-12-31 | Train 이 아니다. 현물(~2019-12) + 무기한(2020~) 접합. 용도는 사용하는 실험이 명시한다 |
 
 펀딩·캐리·숏비용 의존 전략(`funding_sensitive=True`)은 Train 을 2022-01-01 부터. 순수 가격 전략은 2021-01-01 부터.
 4분할은 하지 않는다. Train 성과는 항상 `2021` / `2022~2023H1` 두 구간으로 쪼개서 보고한다.

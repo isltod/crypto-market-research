@@ -46,6 +46,8 @@ import coverage_ledger as CL  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAKE = os.path.join(ROOT, "datalake")
 RAW = os.path.join(LAKE, "raw", "binance_um")
+# 시장별 원천 루트. um=USDT-M 무기한(기본), spot=현물 (AGENTS.md §6)
+RAW_BY_MARKET = {"um": RAW, "spot": os.path.join(LAKE, "raw", "binance_spot")}
 SNAP = os.path.join(LAKE, "snapshots")
 MANIFEST = os.path.join(ROOT, "manifests", "datalake_provenance.csv")
 
@@ -167,8 +169,8 @@ def partition_key(ts, unit):
     return ts.strftime("%Y")
 
 
-def out_dir(kind, symbol, interval):
-    p = os.path.join(RAW, kind, f"symbol={symbol}")
+def out_dir(kind, symbol, interval, market="um"):
+    p = os.path.join(RAW_BY_MARKET[market], kind, f"symbol={symbol}")
     return os.path.join(p, f"interval={interval}") if kind == "klines" and interval else p
 
 
