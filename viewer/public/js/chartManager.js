@@ -1,15 +1,52 @@
 /**
  * TradingView Lightweight Charts 차트 제어 전용 모듈
+ *
+ * 캔들 버퍼(창 방식) 위에 실험 산출물(artifacts/ §7-2)을 겹친다.
+ *   마커      markers.csv  L/S/X 화살표. 텍스트 = 진입가
+ *   국면 배경 trades.csv   side 구간을 배경색으로 (상수값 히스토그램 — LWC 에 배경 밴드가 없다)
+ *   자산곡선  equity.csv   하단 별도 차트, 시간축 동기화
+ *
+ * 스냅 규칙 — 규약의 time 은 봉 시가 시각이고 체결은 그 봉 종가다.
+ *   앵커 = 체결 시각 = time + tf_min·60.  표시 봉 = 체결 시각 − 1초 를 담는 버퍼 봉.
+ *   5m 뷰면 그 봉, 1m 뷰면 5m 버킷의 마지막 1m 봉(체결 봉), 1h 뷰면 담고 있는 1h 봉.
+ *   라이브러리의 암묵 스냅에 맡기지 않는다.
  */
 class ChartManager {
-  constructor(containerId) {
+  constructor(containerId, equityContainerId) {
     this.container = document.getElementById(containerId);
+    this.equityContainer = equityContainerId ? document.getElementById(equityContainerId) : null;
     this.chart = null;
     this.candlestickSeries = null;
     this.volumeSeries = null;
+    this.regimeSeries = null;
+    this.equityChart = null;
+    this.equitySeries = null;
+    this.drawdownSeries = null;
     this.candles = [];
     this._muted = false;
+    this.utc = true;                       // 표시 시간대. artifacts·datalake 는 UTC 다
+    this.overlay = null;                   // { tfMin, markers, trades, equity }
+    this.layers = { markers: true, regime: true, equity: true };
     this.initChart();
+  }
+
+  /** 시각 포맷 — utc 플래그에 따라 UTC / 로컬 */
+  _fmt(timestamp, withDate = true) {
+    const d = new Date(timestamp * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    const g = this.utc
+      ? { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes() }
+      : { y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(), h: d.getHours(), mi: d.getMinutes() };
+    return withDate
+      ? `${g.y}-${pad(g.mo)}-${pad(g.d)} ${pad(g.h)}:${pad(g.mi)}`
+      : `${pad(g.mo)}/${pad(g.d)} ${pad(g.h)}:${pad(g.mi)}`;
+  }
+
+  setUtc(on) {
+    this.utc = !!on;
+    // 포맷터는 this 를 닫아 두었으므로 다시 그리기만 하면 된다
+    if (this.chart) this.chart.applyOptions({});
+    if (this.equityChart) this.equityChart.applyOptions({});
   }
 
   /**
@@ -42,17 +79,8 @@ class ChartManager {
       },
       localization: {
         dateFormat: 'yyyy-MM-dd',
-        // 십자선 툴팁의 시간을 로컬 타임존(KST)으로 포맷팅
-        timeFormatter: (timestamp) => {
-          const date = new Date(timestamp * 1000);
-          const pad = (n) => String(n).padStart(2, '0');
-          const yyyy = date.getFullYear();
-          const mm = pad(date.getMonth() + 1);
-          const dd = pad(date.getDate());
-          const hh = pad(date.getHours());
-          const min = pad(date.getMinutes());
-          return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
-        },
+        // 십자선 툴팁 — 기본 UTC (artifacts 와 대조하기 위해). setUtc(false) 면 로컬
+        timeFormatter: (timestamp) => this._fmt(timestamp, true),
       },
       rightPriceScale: {
         borderColor: '#2b3648',
@@ -61,18 +89,19 @@ class ChartManager {
         borderColor: '#2b3648',
         timeVisible: true,
         secondsVisible: false,
-        // 가로 X축 눈금 시간도 로컬 타임존(KST)으로 포맷팅
-        tickMarkFormatter: (time) => {
-          const date = new Date(time * 1000);
-          const pad = (n) => String(n).padStart(2, '0');
-          const mm = pad(date.getMonth() + 1);
-          const dd = pad(date.getDate());
-          const hh = pad(date.getHours());
-          const min = pad(date.getMinutes());
-          return `${mm}/${dd} ${hh}:${min}`;
-        },
+        tickMarkFormatter: (time) => this._fmt(time, false),
       },
     });
+
+    // 0. 국면 배경 (캔들보다 먼저 추가해야 뒤에 깔린다) — 값 1 의 히스토그램을 전용 스케일(여백 0)에 그려 봉마다 배경색을 칠한다
+    this.regimeSeries = this.chart.addHistogramSeries({
+      priceScaleId: 'regime',
+      priceFormat: { type: 'volume' },
+      lastValueVisible: false,
+      priceLineVisible: false,
+      base: 0,
+    });
+    this.chart.priceScale('regime').applyOptions({ visible: false, scaleMargins: { top: 0, bottom: 0 } });
 
     // 1. 캔들스틱 시리즈 추가
     this.candlestickSeries = this.chart.addCandlestickSeries({
@@ -99,14 +128,64 @@ class ChartManager {
       },
     });
 
+    // 4. 자산곡선 — 하단 별도 차트. 시간축은 논리 범위로 양방향 동기화한다.
+    //    등간격 논리축이라 시간이 성긴 equity 를 그대로 넣으면 캔들과 x 가 어긋난다.
+    //    그래서 equity 를 캔들 시각 격자에 계단식으로 펼쳐서 두 차트의 시간 배열을 같게 만든다.
+    if (this.equityContainer) {
+      this.equityChart = LightweightCharts.createChart(this.equityContainer, {
+        width: this.equityContainer.clientWidth,
+        height: this.equityContainer.clientHeight,
+        layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
+        grid: { vertLines: { color: '#1f293d' }, horzLines: { color: '#1f293d' } },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        localization: { timeFormatter: (t) => this._fmt(t, true) },
+        rightPriceScale: { borderColor: '#2b3648', scaleMargins: { top: 0.1, bottom: 0.1 } },
+        timeScale: { borderColor: '#2b3648', timeVisible: true, secondsVisible: false, tickMarkFormatter: (t) => this._fmt(t, false) },
+      });
+      this.equitySeries = this.equityChart.addLineSeries({
+        color: '#4ade80', lineWidth: 2, priceLineVisible: false, lastValueVisible: true,
+        priceFormat: { type: 'custom', formatter: (v) => `${v.toFixed(1)}%`, minMove: 0.01 },
+      });
+      this.drawdownSeries = this.equityChart.addHistogramSeries({
+        color: 'rgba(239, 83, 80, 0.6)', priceScaleId: 'dd', priceLineVisible: false, lastValueVisible: false,
+        priceFormat: { type: 'custom', formatter: (v) => `${v.toFixed(2)}%`, minMove: 0.01 }, base: 0,
+      });
+      this.equityChart.priceScale('dd').applyOptions({ visible: false, scaleMargins: { top: 0.7, bottom: 0 } });
+      this._syncTimeScales();
+    }
+
     // 창 크기 조절 시 자동 리사이징 (가로·세로 모두)
     const resize = () => {
       if (this.chart && this.container) {
         this.chart.applyOptions({ width: this.container.clientWidth, height: this.container.clientHeight });
       }
+      if (this.equityChart && this.equityContainer) {
+        this.equityChart.applyOptions({ width: this.equityContainer.clientWidth, height: this.equityContainer.clientHeight });
+      }
     };
     window.addEventListener('resize', resize);
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(this.container);
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(resize).observe(this.container);
+      if (this.equityContainer) new ResizeObserver(resize).observe(this.equityContainer);
+    }
+  }
+
+  /** 논리 범위를 두 차트에 함께 적용 (_muted 중에는 동기화 콜백이 막혀 있으므로 직접 맞춘다) */
+  _setLogicalRange(r) {
+    this.chart.timeScale().setVisibleLogicalRange(r);
+    if (this.equityChart) this.equityChart.timeScale().setVisibleLogicalRange(r);
+  }
+
+  /** 두 차트의 논리 범위를 서로 맞춘다. 재귀 방지용 플래그 */
+  _syncTimeScales() {
+    let busy = false;
+    const link = (from, to) => from.timeScale().subscribeVisibleLogicalRangeChange((r) => {
+      if (busy || !r || this._muted) return;        // setData 중의 뷰 리셋은 전파하지 않는다
+      busy = true;
+      try { to.timeScale().setVisibleLogicalRange(r); } finally { busy = false; }
+    });
+    link(this.chart, this.equityChart);
+    link(this.equityChart, this.chart);
   }
 
   /** { time(초), open, high, low, close, volume } -> Lightweight Charts 시리즈 포맷 */
@@ -135,9 +214,9 @@ class ChartManager {
     const n = this.candles.length;
     // setData 는 뷰 리셋을 다음 프레임에 적용한다. 그 뒤에 우리 범위를 적용해야 덮어써지지 않는다.
     requestAnimationFrame(() => {
-      if (n <= showLast) this.chart.timeScale().fitContent();
-      else if (view === 'start') this.chart.timeScale().setVisibleLogicalRange({ from: -2, to: showLast });
-      else this.chart.timeScale().setVisibleLogicalRange({ from: n - showLast, to: n + 2 });
+      if (n <= showLast) { this.chart.timeScale().fitContent(); if (this.equityChart) this.equityChart.timeScale().fitContent(); }
+      else if (view === 'start') this._setLogicalRange({ from: -2, to: showLast });
+      else this._setLogicalRange({ from: n - showLast, to: n + 2 });
     });
   }
 
@@ -151,7 +230,124 @@ class ChartManager {
     const { candleData, volumeData } = this._toSeries(this.candles);
     this.candlestickSeries.setData(candleData);
     this.volumeSeries.setData(volumeData);
-    requestAnimationFrame(() => requestAnimationFrame(() => { this._muted = false; }));
+    this._applyOverlay();
+    // 숨은 탭에서는 rAF 가 멈춰 _muted 가 풀리지 않으므로 타임아웃으로도 푼다
+    const unmute = () => { this._muted = false; };
+    requestAnimationFrame(() => requestAnimationFrame(unmute));
+    setTimeout(unmute, 250);
+  }
+
+  // ── 오버레이 ──────────────────────────────────────────────────────────────
+
+  /**
+   * 실험 run 을 올린다. 버퍼가 바뀔 때마다(_push) 버퍼 범위로 잘라 다시 그린다.
+   * @param {{tfMin:number, markers:Array, trades:Array, equity:Array}|null} overlay  시각은 UTC epoch 초(봉 시가)
+   */
+  setOverlay(overlay) {
+    this.overlay = overlay && {
+      tfMin: overlay.tfMin,
+      markers: [...(overlay.markers || [])].sort((a, b) => a.time - b.time),
+      trades: [...(overlay.trades || [])].sort((a, b) => a.entry_time - b.entry_time),
+      equity: [...(overlay.equity || [])].sort((a, b) => a.time - b.time),
+      entryPrice: new Map((overlay.trades || []).map((t) => [t.entry_time, t.entry])),
+    };
+    this._applyOverlay();
+  }
+
+  setLayer(name, on) {
+    this.layers[name] = !!on;
+    this._applyOverlay();
+  }
+
+  /** 체결 시각(봉 시가 + tf) 이 속하는 버퍼 봉의 인덱스. 없으면 -1 */
+  _barIndexForFill(openTime, tfMin) {
+    const anchor = openTime + tfMin * 60 - 1;
+    const c = this.candles;
+    if (!c.length || anchor < c[0].time) return -1;
+    let lo = 0, hi = c.length - 1;
+    while (lo < hi) {                       // 마지막 time <= anchor
+      const mid = (lo + hi + 1) >> 1;
+      if (c[mid].time <= anchor) lo = mid; else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  /** 버퍼 안에 실제로 그려진 오버레이 개수 (검증용) */
+  overlayStats() { return this._stats || { markers: 0, regime: 0, equity: 0 }; }
+
+  /** 버퍼 범위의 마커·국면·자산곡선을 시리즈에 반영 */
+  _applyOverlay() {
+    const ov = this.overlay;
+    const c = this.candles;
+    this._stats = { markers: 0, regime: 0, equity: 0 };
+    if (!ov || !c.length) {
+      this.candlestickSeries.setMarkers([]);
+      this.regimeSeries.setData([]);
+      if (this.equitySeries) { this.equitySeries.setData([]); this.drawdownSeries.setData([]); }
+      return;
+    }
+    const first = c[0].time;
+    const step = c.length > 1 ? c[1].time - c[0].time : ov.tfMin * 60;   // 버퍼 봉 간격
+    const bufEnd = c[c.length - 1].time + step;                           // 마지막 봉의 마감
+    const tf = ov.tfMin;
+
+    // 마커 — 체결 봉에 찍는다. 같은 봉에 여러 개면 모두 남긴다 (합치지 않는다)
+    const markers = [];
+    if (this.layers.markers) {
+      for (const m of ov.markers) {
+        const anchor = m.time + tf * 60 - 1;                              // 체결 시각 − 1초
+        if (anchor < first || anchor >= bufEnd) continue;
+        const i = this._barIndexForFill(m.time, tf);
+        if (i < 0) continue;
+        const px = ov.entryPrice.get(m.time);
+        const text = px != null ? `${m.label} ${px}` : m.label;
+        if (m.label === 'L') markers.push({ time: c[i].time, position: 'belowBar', shape: 'arrowUp', color: '#22c55e', text });
+        else if (m.label === 'S') markers.push({ time: c[i].time, position: 'aboveBar', shape: 'arrowDown', color: '#ef4444', text });
+        else markers.push({ time: c[i].time, position: 'inBar', shape: 'circle', color: '#facc15', text });
+      }
+    }
+    this.candlestickSeries.setMarkers(markers);
+    this._stats.markers = markers.length;
+
+    // 국면 배경 — 봉 t 가 어느 거래 안에 있는지. 거래는 [진입 체결, 청산 체결) 구간
+    const regime = [];
+    if (this.layers.regime && ov.trades.length) {
+      const tr = ov.trades;
+      let j = 0;
+      for (const bar of c) {
+        const t = bar.time + 1;                                // 봉 시작 직후 시점
+        while (j < tr.length && tr[j].exit_time + tf * 60 <= t) j++;
+        const cur = tr[j];
+        if (cur && cur.entry_time + tf * 60 <= t) {
+          regime.push({ time: bar.time, value: 1, color: cur.side === 'L' ? 'rgba(34,197,94,0.10)' : 'rgba(239,68,68,0.10)' });
+        }
+      }
+    }
+    this.regimeSeries.setData(regime);
+    this._stats.regime = regime.length;
+
+    // 자산곡선 — 캔들 격자에 계단식으로 펼친다 (청산 체결 시점 이후부터 그 값, 첫 청산 전은 0).
+    // 버퍼의 모든 봉에 값을 넣어야 두 차트의 논리 인덱스가 같다 — 앞을 비우면 x 가 어긋난다.
+    if (this.equitySeries) {
+      const eq = [], dd = [];
+      if (this.layers.equity && ov.equity.length) {
+        const e = ov.equity;
+        let k = -1;
+        for (const bar of c) {
+          const t = bar.time + 1;
+          while (k + 1 < e.length && e[k + 1].time + tf * 60 <= t) k++;
+          eq.push({ time: bar.time, value: k >= 0 ? e[k].equity : 0 });
+          dd.push({ time: bar.time, value: k >= 0 ? -e[k].drawdown : 0 });
+        }
+      }
+      this.equitySeries.setData(eq);
+      this.drawdownSeries.setData(dd);
+      this._stats.equity = eq.length;
+      if (this.equityChart) {
+        const r = this.chart.timeScale().getVisibleLogicalRange();
+        if (r) this.equityChart.timeScale().setVisibleLogicalRange(r);
+      }
+    }
   }
 
   /**
@@ -174,7 +370,7 @@ class ChartManager {
     if (range) {
       const from = range.from + fresh.length;
       const to = Math.min(range.to + fresh.length, buf.length + 2);
-      this.chart.timeScale().setVisibleLogicalRange({ from, to });
+      this._setLogicalRange({ from, to });
     }
     return { added: fresh.length, dropped };
   }
@@ -196,7 +392,7 @@ class ChartManager {
     this.candles = buf;
     this._push();
     if (range) {
-      this.chart.timeScale().setVisibleLogicalRange({ from: range.from - dropped, to: range.to - dropped });
+      this._setLogicalRange({ from: range.from - dropped, to: range.to - dropped });
     }
     return { added: fresh.length, dropped };
   }
@@ -205,7 +401,7 @@ class ChartManager {
   shiftView(bars) {
     const r = this.chart && this.chart.timeScale().getVisibleLogicalRange();
     if (!r) return;
-    this.chart.timeScale().setVisibleLogicalRange({ from: r.from + bars, to: r.to + bars });
+    this._setLogicalRange({ from: r.from + bars, to: r.to + bars });
   }
 
   /** 보이는 봉 수 */
@@ -219,8 +415,8 @@ class ChartManager {
     const n = this.candles.length;
     if (!n) return;
     const w = this.visibleBars();
-    if (edge === 'start') this.chart.timeScale().setVisibleLogicalRange({ from: -2, to: w });
-    else this.chart.timeScale().setVisibleLogicalRange({ from: n - w, to: n + 2 });
+    if (edge === 'start') this._setLogicalRange({ from: -2, to: w });
+    else this._setLogicalRange({ from: n - w, to: n + 2 });
   }
 
   /** 하위 호환 — 옛 호출자용 */
@@ -234,10 +430,7 @@ class ChartManager {
     if (this.chart) this.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => { if (!this._muted) cb(r); });
   }
 
-  /**
-   * 매수/매도 포지션 마커(Markers) 표시 (추후 백테스팅 시각화 대비)
-   * @param {Array} markers - [{ time: 1234567, position: 'belowBar', color: '#2196F3', shape: 'arrowUp', text: 'BUY' }]
-   */
+  /** 원시 마커 직접 지정 (디버깅용). 실험 run 은 setOverlay 를 쓴다 */
   setMarkers(markers) {
     if (this.candlestickSeries && Array.isArray(markers)) {
       this.candlestickSeries.setMarkers(markers);

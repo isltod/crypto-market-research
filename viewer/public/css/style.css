@@ -29,7 +29,11 @@ body { display: flex; flex-direction: column; overflow: hidden; }
   background: var(--bar);
   border-bottom: 1px solid var(--line);
   flex: 0 0 auto;
+  overflow: hidden;              /* 좁은 창에서 줄바꿈 대신 오른쪽 메타를 자른다 */
+  white-space: nowrap;
 }
+.bar > * { flex-shrink: 0; }
+.bar .meta { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
 .bar-controls { height: 44px; }
 .bar-layers { height: 30px; font-size: 12px; }
 
@@ -84,5 +88,13 @@ button:disabled { opacity: .5; cursor: default; }
   color: var(--muted);
 }
 .chip.on { border-style: solid; border-color: #1f4d33; color: #86efac; }
+.chip.layer { cursor: pointer; }
+.chip.layer:not(.on):hover { border-color: #475569; color: var(--text); }
+.chip.off { border-style: solid; border-color: #3f1d1d; color: #fca5a5; }
+
+.tz { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.tz input { margin: 0; }
+#runSelect { min-width: 200px; font-family: ui-monospace, Consolas, monospace; }
 
 #chartContainer { flex: 1 1 auto; min-height: 0; }
+#equityContainer { flex: 0 0 22%; min-height: 120px; border-top: 1px solid var(--line); }

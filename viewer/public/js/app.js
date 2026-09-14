@@ -1,6 +1,6 @@
 /**
- * 뷰어 진입점 — datalake 캔들을 원하는 해상도로 본다.
- * 오버레이 레이어(artifacts/)는 규약 확정 후 이 파일에 붙는다.
+ * 뷰어 진입점 — datalake 캔들을 원하는 해상도로 보고, artifacts/ 의 실험 run 을 겹친다.
+ * run 을 고르면 종목·해상도·기간이 meta 에서 정해진다 (run 이 조회 조건을 지배한다).
  */
 document.addEventListener('DOMContentLoaded', () => {
   const $ = (id) => document.getElementById(id);
@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const startInput = $('startInput');
   const endInput = $('endInput');
   const loadBtn = $('loadBtn');
+  const runSelect = $('runSelect');
   const hint = $('hint');
   const statusBadge = $('statusBadge');
 
@@ -17,9 +18,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const DEFAULT_SPAN_DAYS = { '1m': 3, '5m': 14, '15m': 45, '30m': 90, '1h': 180, '4h': 365 * 2, '1d': 365 * 6 };
   const NATIVE_LABEL = { '1m': '1분봉 원천', '5m': '5분봉 원천', '15m': '15분봉 원천', '30m': '30분봉 원천', '1h': '1시간봉 원천', '4h': '4시간봉 원천', '1d': '일봉 원천' };
 
-  const chart = new ChartManager('chartContainer');
+  const chart = new ChartManager('chartContainer', 'equityContainer');
   let symbols = new Map();
-  window.viewer = { chart, page: null }; // 콘솔 디버깅용
+  let runs = [];
+  window.viewer = { chart, page: null, run: null }; // 콘솔 디버깅용
+  const TF_NAME = { 1: '1m', 5: '5m', 15: '15m', 30: '30m', 60: '1h', 240: '4h', 1440: '1d' };
 
   const toDate = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
   const say = (msg, isError = false) => { hint.textContent = msg; hint.classList.toggle('error', isError); };
@@ -88,6 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function showMeta(meta, ms) {
+    if (window.viewer.run) showRunMeta();
     const src = meta.resampled ? `${meta.interval} ← ${meta.native}` : meta.interval;
     const buf = chart.candles;
     const span = buf.length ? `${toDate(buf[0].time)} ~ ${toDate(buf[buf.length - 1].time)}` : '—';
@@ -98,6 +102,58 @@ document.addEventListener('DOMContentLoaded', () => {
       `<span class="kv">${older}${span}${newer}</span>` +
       `<span class="kv">버퍼 <b>${buf.length.toLocaleString()}</b></span>` +
       (ms != null ? `<span class="kv"><b>${ms}</b>ms</span>` : '');
+  }
+
+  // ── 1-1. 실험 run — artifacts/{strategy}/{run_id} ─────────────────────────
+  async function loadRuns() {
+    const r = await fetch('/api/runs').then((x) => x.json());
+    if (!r.success) throw new Error(r.error);
+    runs = r.data;
+    runSelect.innerHTML = '<option value="">실험 run 없음</option>' + runs.map((x) =>
+      `<option value="${x.strategy}/${x.run_id}">${x.strategy}/${x.run_id} · ${x.n_trades ?? '?'}건</option>`).join('');
+  }
+
+  function showRunMeta() {
+    const run = window.viewer.run;
+    const s = chart.overlayStats();
+    $('runMeta').innerHTML = run
+      ? `<span class="kv"><b>${run.run_id}</b> ${run.meta.symbol} ${TF_NAME[run.meta.tf_min] || run.meta.tf_min + 'm'}` +
+        ` · ${run.meta.period?.train_start?.slice(0, 10)}~${run.meta.period?.train_end?.slice(0, 10)}</span>` +
+        `<span class="kv">버퍼 내 마커 <b>${s.markers}</b> · 국면 봉 <b>${s.regime}</b></span>`
+      : '';
+  }
+
+  /** run 선택 → meta 로 조회 조건을 맞추고 캔들을 다시 받은 뒤 오버레이 */
+  async function selectRun(key) {
+    if (!key) {
+      window.viewer.run = null;
+      chart.setOverlay(null);
+      $('equityContainer').hidden = true;
+      showRunMeta();
+      return;
+    }
+    const [strategy, runId] = key.split('/');
+    say('run 불러오는 중…');
+    const r = await fetch(`/api/runs/${strategy}/${runId}`).then((x) => x.json());
+    if (!r.success) throw new Error(r.error);
+    const run = r.data;
+    window.viewer.run = run;
+
+    const m = run.meta;
+    if (m.symbol && symbols.has(m.symbol)) { symbolSelect.value = m.symbol; refreshIntervals(m.symbol); }
+    if (TF_NAME[m.tf_min] && [...intervalSelect.options].some((o) => o.value === TF_NAME[m.tf_min])) {
+      intervalSelect.value = TF_NAME[m.tf_min];
+    }
+    if (m.period?.train_start) startInput.value = m.period.train_start.slice(0, 10);
+    if (m.period?.train_end) {
+      // 끝은 미포함이므로 하루 더한다
+      const endSec = Math.floor(new Date(m.period.train_end.slice(0, 10)).getTime() / 1000) + 86400;
+      endInput.value = toDate(endSec);
+    }
+    $('equityContainer').hidden = !run.equity || !run.equity.length;
+    chart.setOverlay({ tfMin: m.tf_min, markers: run.markers || [], trades: run.trades || [], equity: run.equity || [] });
+    await loadFresh('start');
+    showRunMeta();
   }
 
   /** 버퍼 교체. anchor='end' 면 천장에서 뒤로, 'start' 면 바닥에서 앞으로 */
@@ -203,17 +259,33 @@ document.addEventListener('DOMContentLoaded', () => {
     await load();
   });
   intervalSelect.addEventListener('change', () => {
+    // run 이 올라와 있으면 기간은 run 의 것 — 해상도만 바꿔 정렬을 검증하는 흐름
+    if (window.viewer.run) return loadFresh('start');
     const endSec = Math.floor(new Date(endInput.value).getTime() / 1000);
     if (endSec) startInput.value = toDate(endSec - (DEFAULT_SPAN_DAYS[intervalSelect.value] || 180) * 86400);
     load();
   });
   loadBtn.addEventListener('click', load);
+  runSelect.addEventListener('change', () => selectRun(runSelect.value).catch((err) => say(`오류: ${err.message}`, true)));
+  document.querySelectorAll('.chip.layer').forEach((chip) => {
+    chip.classList.add('on');
+    chip.addEventListener('click', () => {
+      const on = !chip.classList.contains('on');
+      chip.classList.toggle('on', on);
+      chip.classList.toggle('off', !on);
+      chart.setLayer(chip.dataset.layer, on);
+      if (chip.dataset.layer === 'equity') $('equityContainer').hidden = !on || !window.viewer.run?.equity?.length;
+      showRunMeta();
+    });
+  });
+  $('utcToggle').addEventListener('change', (e) => chart.setUtc(e.target.checked));
   [startInput, endInput].forEach((el) => el.addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); }));
 
   // ── 4. 초기화 ─────────────────────────────────────────────────────────────
   (async () => {
     try {
       await loadSymbols();
+      await loadRuns();
       refreshIntervals(symbolSelect.value);
       await resetRange(symbolSelect.value);
       await load();

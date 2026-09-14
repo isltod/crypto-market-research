@@ -17,9 +17,12 @@
     <span class="sep">~</span>
     <input type="date" id="endInput" title="끝 (미포함)">
     <button id="loadBtn">불러오기</button>
+    <span class="sep">│</span>
+    <select id="runSelect" title="실험 run (artifacts/)"><option value="">실험 run 없음</option></select>
     <span id="hint" class="hint"></span>
     <span class="spacer"></span>
     <span id="chartMeta" class="meta"></span>
+    <label class="tz" title="시각 표시. artifacts·datalake 는 UTC"><input type="checkbox" id="utcToggle" checked> UTC</label>
     <span id="statusBadge" class="badge">연결 중</span>
   </div>
 
@@ -28,16 +31,18 @@
     <span class="label">레이어</span>
     <span class="chip on">캔들</span>
     <span class="chip on">거래량</span>
-    <span class="chip" title="artifacts/ 규약 확정 후">진입/청산 마커</span>
-    <span class="chip" title="artifacts/ 규약 확정 후">국면 배경</span>
-    <span class="chip" title="artifacts/ 규약 확정 후">밴드</span>
-    <span class="chip" title="artifacts/ 규약 확정 후">자산곡선</span>
+    <span class="chip layer" data-layer="markers" title="markers.csv — 체결 봉에 L/S">진입/청산 마커</span>
+    <span class="chip layer" data-layer="regime" title="trades.csv — side 구간 배경색">국면 배경</span>
+    <span class="chip" title="bands.csv — 아직 없음">밴드</span>
+    <span class="chip layer" data-layer="equity" title="equity.csv — 하단 판">자산곡선</span>
+    <span id="runMeta" class="meta"></span>
     <span class="spacer"></span>
     <span id="rangeInfo" class="meta"></span>
   </div>
 
-  <!-- 차트: 나머지 전부 -->
+  <!-- 차트: 나머지 전부. 자산곡선 판은 run 이 있을 때만 보인다 -->
   <div id="chartContainer"></div>
+  <div id="equityContainer" hidden></div>
 
   <script src="/js/chartManager.js"></script>
   <script src="/js/app.js"></script>
