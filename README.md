@@ -38,7 +38,7 @@
 | 1 | `tools/` → `platform/data/`, `research/REGISTRY.md` 뼈대 | 미착수 |
 | 2 | `viewer/` 데이터 뷰어 | **완료** |
 | 3 | `research/rade/` 이관 + `artifacts/` 규약 | 미착수 |
-| 4 | `viewer/` 오버레이 레이어 | 미착수 |
+| 4 | `viewer/` 오버레이 레이어 | **완료** — ceiling run 으로 검증 (architecture §7-5) |
 | 5 | `research/strat03_regime/`, `research/m_rade/`, `platform/regime/` 공용화 | 미착수 |
 | 6 | `strat01`, `strat02` | 미착수 |
 | 7 | `flare`, `alpha_exploration` 폐기 기록 | 미착수 |
@@ -53,6 +53,9 @@
 
 # 뷰어. http://localhost:3000
 cd viewer && npm install && npm start
+
+# 실험 run 과 뷰어 리샘플의 정렬 검증 (진입·청산 봉 종가 == trades.csv)
+cd viewer && node tools/check_run.js ceiling btcusdt_5m_l100
 ```
 
 ### 원장 갱신

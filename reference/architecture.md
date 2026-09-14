@@ -361,12 +361,54 @@ artifacts/{strategy}/{run_id}/
 
 ```
 viewer/
-├── server.js                   Express, /api + 정적
-├── services/datalakeService.js DuckDB 조회. 종목 목록·보유 구간·리샘플
-├── controllers/, routes/
-├── config/constants.js         DATALAKE_ROOT, ARTIFACTS_ROOT, MAX_CANDLES
+├── server.js                    Express, /api + 정적
+├── services/datalakeService.js  DuckDB 조회. 종목 목록·보유 구간·리샘플
+├── services/artifactsService.js artifacts/ run 목록·읽기 (DuckDB read_csv)
+├── controllers/, routes/        /api/symbols · /api/klines · /api/runs · /api/runs/:strategy/:run_id
+├── tools/check_run.js           run ↔ 뷰어 리샘플 정렬 검증 (§7-5 A)
+├── config/constants.js          DATALAKE_ROOT, ARTIFACTS_ROOT, MAX_CANDLES
 └── public/  index.html · js/app.js · js/chartManager.js · css/style.css
 ```
+
+### 7-5. 오버레이 — 첫 예제 ceiling 으로 검증 (결정, 2026-09-14)
+
+`artifacts/ceiling/btcusdt_5m_l{100,200,300}` 을 첫 예제로 골랐다. 완전 예지 마커는 **정의상 판정 TF 종가의 극점**에
+있고 **진입가 == 그 봉 종가**여야 하므로, 어긋나면 뷰어 쪽 버그다. 정답이 정의에서 나오는 유일한 종류의 run 이다.
+또 모든 거래가 `reverse` 로 끝나 항상 포지션을 들고 있으므로 국면 배경(L/S 교대)까지 같이 검증된다.
+
+**오버레이 데이터 원천 — DuckDB `read_csv`** (§9 미결 해소). 캔들과 조회 경로가 하나이고, run 이 커지면 시간 범위 필터를
+같은 방식으로 붙인다. 지금은 run 하나(5,420건)를 통째로 보낸다. 시각은 서버에서 UTC epoch 초로 바꾼다.
+
+**스냅 규칙 — 체결 시각 기준.** 규약의 `time` 은 봉 시가 시각이고 체결은 그 봉 종가다. 앵커 = `time + tf_min·60`,
+표시 봉 = 앵커 − 1초를 담는 버퍼 봉. 5m 뷰면 그 봉, 1m 뷰면 5m 버킷의 **마지막** 1m 봉(체결 봉), 1h 뷰면 담고 있는 1h 봉.
+라이브러리의 암묵 스냅에 맡기지 않는다. 같은 봉에 여러 마커가 들어가면 합치지 않고 모두 남긴다.
+마커 전체는 메모리에 두고 버퍼가 바뀔 때마다(`_push`) 버퍼 범위로 잘라 다시 그린다.
+
+**run 이 조회 조건을 지배한다.** run 을 고르면 종목·판정 TF·기간이 meta 에서 정해진다. 그 뒤 해상도만 바꿔 정렬을 본다
+(해상도 변경 시 기간은 run 의 것을 유지).
+
+**국면 배경**은 Lightweight Charts 에 배경 밴드가 없어 값 1 의 히스토그램을 전용 스케일(여백 0)에 깔아 봉마다 색칠한다.
+캔들보다 먼저 추가해야 뒤에 깔린다.
+
+**자산곡선**은 하단 별도 차트, 논리 범위로 양방향 동기화. 논리축은 등간격이라 시간이 성긴 equity 를 그대로 넣으면 x 가 어긋난다 —
+equity 를 **캔들 시각 격자에 계단식으로 펼쳐**(청산 체결 이후부터 그 값, 첫 청산 전 0) 두 차트의 시간 배열을 같게 만든다.
+`setData` 의 뷰 리셋이 동기화를 타고 반대편 차트를 끝으로 밀어내는 문제가 있어 `_muted` 중에는 동기화도 막는다.
+
+**시간대는 UTC 기본** (토글로 로컬). artifacts·datalake 가 UTC 인데 표시가 KST 면 trades.csv 와 대조할 때 9시간이 어긋난다.
+
+검증 결과 (BTC 5m·λ1, 2026-09-14):
+
+| # | 검증 | 결과 |
+|---|---|---|
+| A | 리샘플 일치 — 진입·청산 봉 종가 == trades.csv (`tools/check_run.js`, 뷰어의 `getKlines` 경유) | **10,840/10,840** (λ2 3,778 · λ3 1,952 도 전부 일치). pandas stride 리샘플 == DuckDB `time_bucket` |
+| B | 스냅 — 1m·5m·15m·1h·4h 에서 버퍼 내 마커 수 == 체결 시각이 버퍼 안인 마커 수; 1m·5m 뷰에서 마커 봉 종가 == 진입가; 5m 뷰에서 ±1봉 국소 극점 | 전 해상도 일치. 1m 345/345 체결 봉 일치. 국소 극점 345/345. 버퍼 끝 봉에 체결되는 마커가 빠지는 버그 1건 발견·수정 |
+| C | 창 버퍼 — 1m 뷰로 5,000→15,000 봉 성장, 양방향 트리밍 통과 | 매 페이지에서 마커·국면·자산곡선 수 일치 |
+| D | 국면 배경 — L/S 교대에 빈틈 없음 | 빈틈 0 (첫 진입 전·마지막 청산 후만 비어 있음) |
+| E | 자산곡선 — 끝값 == RESULTS §1 | 13,581% = 14.91%/일 × 911일. 최대낙폭 0 (완전 예지) |
+| F | run 전환 — λ3 마커 ⊂ λ1 마커 | **977/977 포함** (벌금이 커지면 같은 극점 집합에서 골라낸다) |
+
+이 예제가 드러낸 의미 결정 둘: (1) 마커를 봉 시가에 찍을지 체결 봉에 찍을지 — 체결 봉. (2) 1m 뷰에서 마커는 **1m 고저의
+극점이 아니라 5m 종가의 극점**에 있다. 꼬리 끝에서 벗어나 보이는 것은 버그가 아니라 MAE 가 0 이 아닌 이유 그 자체다.
 
 ---
 
@@ -412,5 +454,5 @@ viewer/
 |---|---|---|
 | `platform/` ↔ `research/` 경계 | "두 전략 이상이 쓰면 공용화". 국면 판정처럼 연구인 동시에 인프라인 것이 실제로 잘 나뉠지 미확인 | 4단계(strat03·m_rade 이관) |
 | `decisions/` vs `VERDICT.md` 내장 | 전략당 시점 문서가 한두 개뿐이면 별도 폴더 대신 VERDICT 안에 절로 넣는 것도 가능 | 2단계(rade 이관)에서 실제 개수 확인 |
-| 뷰어 오버레이 데이터 원천 | 캔들은 DuckDB live 조회로 결정됐다. 오버레이(artifacts/)도 DuckDB로 CSV를 읽을지, 정적 JSON으로 할지 | 3~4단계 |
+| ~~뷰어 오버레이 데이터 원천~~ | 해소 — DuckDB `read_csv` (§7-5, 2026-09-14) | — |
 | `REGISTRY.md` 자동 생성 | 지금은 수동. `deploy/MANIFEST.md`처럼 스크립트가 만들 수 있는지 | 2단계 |

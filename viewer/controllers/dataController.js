@@ -1,4 +1,5 @@
 const datalake = require('../services/datalakeService');
+const artifacts = require('../services/artifactsService');
 
 function fail(res, err, status = 400) {
   return res.status(status).json({ success: false, error: err.message || String(err) });
@@ -30,5 +31,21 @@ module.exports = {
       const result = await datalake.getKlines({ symbol: symbol.toUpperCase(), interval, start, end, limit, dir });
       return res.json({ success: true, ...result });
     } catch (err) { return fail(res, err); }
+  },
+
+  /** GET /api/runs — artifacts/ 의 실험 run 목록 */
+  listRuns(req, res) {
+    try {
+      return res.json({ success: true, data: artifacts.listRuns() });
+    } catch (err) { return fail(res, err, 500); }
+  },
+
+  /** GET /api/runs/:strategy/:run_id — meta + trades + markers + bands + equity (시각은 UTC epoch 초) */
+  async getRun(req, res) {
+    try {
+      const r = await artifacts.getRun(req.params.strategy, req.params.run_id);
+      if (!r) return fail(res, new Error(`artifacts 에 없는 run: ${req.params.strategy}/${req.params.run_id}`), 404);
+      return res.json({ success: true, data: r });
+    } catch (err) { return fail(res, err, 500); }
   },
 };
