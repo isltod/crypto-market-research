@@ -43,7 +43,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import coverage_ledger as CL          # noqa: E402
 import migrate_to_datalake as MIG     # noqa: E402
 
-VISION = "https://data.binance.vision/data/futures/um"
+VISION_BY_MARKET = {"um": "https://data.binance.vision/data/futures/um",
+                    "spot": "https://data.binance.vision/data/spot"}
+VISION = VISION_BY_MARKET["um"]
 ROOT = MIG.ROOT
 
 # 아카이브 원본 컬럼. 헤더가 없는 파일이 있으므로 이름을 미리 알고 있어야 한다.
@@ -102,9 +104,9 @@ def to_lake(df, kind):
     raise ValueError(kind)
 
 
-def held_by_period(kind, symbol, interval):
+def held_by_period(kind, symbol, interval, market="um"):
     """레이크가 이미 갖고 있는 구간을 (연-월) -> 행수 로 집계한다."""
-    d = MIG.out_dir(kind, symbol, interval)
+    d = MIG.out_dir(kind, symbol, interval, market)
     counts = {}
     for f in sorted(glob.glob(os.path.join(d, "*.parquet"))):
         try:
@@ -145,9 +147,12 @@ def missing_units(kind, symbol, interval, start, end, held, completeness=0.98, f
     return units
 
 
-def build_url(kind, symbol, interval, scope, period):
+def build_url(kind, symbol, interval, scope, period, market="um"):
     if kind == "klines":
-        return f"{VISION}/{scope}/klines/{symbol}/{interval}/{symbol}-{interval}-{period}.zip"
+        base = VISION_BY_MARKET[market]
+        return f"{base}/{scope}/klines/{symbol}/{interval}/{symbol}-{interval}-{period}.zip"
+    if market != "um":
+        raise ValueError(f"{kind} 는 um 시장에만 있다")
     if kind == "metrics":
         return f"{VISION}/daily/metrics/{symbol}/{symbol}-metrics-{period}.zip"
     if kind == "funding":
@@ -156,10 +161,10 @@ def build_url(kind, symbol, interval, scope, period):
 
 
 def fetch(symbol, kind, interval, start, end, dry=False, workers=8, quiet=False,
-          force_daily=False):
+          force_daily=False, market="um"):
     """force_daily: 월별 파일이 특정 날짜를 누락한 경우가 있다(MINAUSDT 2023-02 실측).
     그럴 때 일별 파일로 내려가면 채워지는 날이 있다."""
-    held = held_by_period(kind, symbol, interval)
+    held = held_by_period(kind, symbol, interval, market)
     units = missing_units(kind, symbol, interval, start, end, held, force_daily=force_daily)
     if not quiet:
         label = interval if interval else "-"
@@ -180,7 +185,7 @@ def fetch(symbol, kind, interval, start, end, dry=False, workers=8, quiet=False,
 
     def one(u):
         scope, period = u
-        content = _get(build_url(kind, symbol, interval, scope, period))
+        content = _get(build_url(kind, symbol, interval, scope, period, market))
         if content is None:
             return period, None
         return period, to_lake(_unzip_csv(content, names), kind)
@@ -205,10 +210,10 @@ def fetch(symbol, kind, interval, start, end, dry=False, workers=8, quiet=False,
     return new, len(units), len(absent)
 
 
-def merge_into_lake(new, kind, symbol, interval):
+def merge_into_lake(new, kind, symbol, interval, market="um"):
     """기존 파티션과 병합해 다시 쓴다. 기존 값이 우선 — 받은 것으로 덮어쓰지 않는다."""
     unit = MIG.partition_unit(kind, interval)
-    d = MIG.out_dir(kind, symbol, interval)
+    d = MIG.out_dir(kind, symbol, interval, market)
     os.makedirs(d, exist_ok=True)
     new = new.dropna(subset=["timestamp"])
     keys = new["timestamp"].map(lambda t: MIG.partition_key(t, unit))
@@ -228,7 +233,7 @@ def merge_into_lake(new, kind, symbol, interval):
     return touched, added
 
 
-def append_provenance(touched, kind, symbol, interval):
+def append_provenance(touched, kind, symbol, interval, market="um"):
     mp = os.path.join(ROOT, "manifests", "datalake_provenance.csv")
     if not os.path.exists(mp) or not touched:
         return 0
@@ -237,7 +242,7 @@ def append_provenance(touched, kind, symbol, interval):
     for p, k, before, after in touched:
         rows.append(dict(out_path=os.path.relpath(p, ROOT).replace("\\", "/"), kind=kind,
                          symbol=symbol, interval=interval, partition=k, rows=after,
-                         start="", end="", sources=f"archive:{VISION}", source_types="ARCHIVE",
+                         start="", end="", sources=f"archive:{VISION_BY_MARKET[market]}", source_types="ARCHIVE",
                          dup_dropped="", value_conflicts="", written_at=now))
     with open(mp, "a", newline="", encoding="utf-8-sig") as f:
         csv.DictWriter(f, fieldnames=list(rows[0].keys())).writerows(rows)
@@ -403,7 +408,11 @@ def main():
     ap.add_argument("--daily", action="store_true",
                     help="월별 대신 일별 파일로 받는다 (월별이 일부 날짜를 누락한 경우)")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--market", choices=["um", "spot"], default="um",
+                    help="um=USDT-M 무기한(기본, raw/binance_um), spot=현물(raw/binance_spot, klines 만)")
     a = ap.parse_args()
+    if a.market == "spot" and a.kind and a.kind != "klines":
+        ap.error("--market spot 은 --kind klines 만 지원한다")
 
     if a.verify_absent:
         verify_absent(a.workers)
@@ -420,16 +429,16 @@ def main():
     itv = a.interval if a.kind == "klines" else ("5m" if a.kind == "metrics" else "")
 
     new, _, _ = fetch(a.symbol, a.kind, itv, a.start, a.end, dry=a.dry_run,
-                      workers=a.workers, force_daily=a.daily)
+                      workers=a.workers, force_daily=a.daily, market=a.market)
     if new is None or a.dry_run:
         return
-    touched, added = merge_into_lake(new, a.kind, a.symbol, itv)
+    touched, added = merge_into_lake(new, a.kind, a.symbol, itv, a.market)
     print(f"  파티션 {len(touched)}개 갱신, 순증 {added:,}행")
     for p, k, before, after in sorted(touched)[:14]:
         print(f"    {k}.parquet  {before:>9,} -> {after:>9,}  (+{after - before:,})")
     if len(touched) > 14:
         print(f"    ... 외 {len(touched) - 14}개")
-    n = append_provenance(touched, a.kind, a.symbol, itv)
+    n = append_provenance(touched, a.kind, a.symbol, itv, a.market)
     if n:
         print(f"  출처 대장에 {n}행 추가")
 
