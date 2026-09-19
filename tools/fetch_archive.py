@@ -311,6 +311,52 @@ def from_ledger(dry, workers):
 
 
 ABSENT_CSV = os.path.join(ROOT, "manifests", "archive_absent.csv")
+ABSENT_FIELDS = ["kind", "symbol", "interval", "start", "end", "units_checked", "verified_at", "note"]
+ARCHIVE_KINDS = ("klines", "metrics", "funding")   # data.binance.vision 이 제공하는 종류
+
+
+def load_absent_rows():
+    if not os.path.exists(ABSENT_CSV):
+        return []
+    with open(ABSENT_CSV, newline="", encoding="utf-8-sig") as f:
+        return [dict(r) for r in csv.DictReader(f)]
+
+
+def merge_absent(existing, new_rows):
+    """새 확인 결과를 기존 기록에 **더한다**. 덮어쓰지 않는다.
+
+    이 파일은 누적 원장이다. 매 실행은 '지금 원장에 남은 결손' 만 확인하므로
+    이전에 확인해 둔 구간은 이번 결과에 없다 — 덮어쓰면 그 기록이 사라지고
+    다음 원장 생성에서 전부 '채워야 할 구멍' 으로 되살아난다 (2026-09-19 실측).
+
+    같은 (kind, symbol, interval) 에서 새 구간이 기존 구간 끝에 바로 이어지면
+    (천장이 앞으로 밀려 TAIL 이 늘어난 경우) 한 행으로 연장한다. 그 외는 행을 추가한다.
+    이미 기존 구간 안에 들어 있는 것은 확인일만 갱신한다.
+    """
+    merged = [dict(r) for r in existing]
+    n_ext = n_new = 0
+    for r in new_rows:
+        key = (r["kind"], r["symbol"], r["interval"])
+        hit = None
+        for m in merged:
+            if (m["kind"], m["symbol"], m.get("interval") or "") != key:
+                continue
+            if m["start"] <= r["start"] and r["end"] <= m["end"]:
+                m["verified_at"] = r["verified_at"]
+                hit = m
+                break
+            if m["end"] == r["start"]:
+                m["end"] = r["end"]
+                m["units_checked"] = str(int(m["units_checked"]) + int(r["units_checked"]))
+                m["verified_at"] = r["verified_at"]
+                n_ext += 1
+                hit = m
+                break
+        if hit is None:
+            merged.append({k: str(r.get(k, "")) for k in ABSENT_FIELDS})
+            n_new += 1
+    merged.sort(key=lambda m: (m["kind"], m["symbol"], m.get("interval") or "", m["start"]))
+    return merged, n_ext, n_new
 
 
 def verify_absent(workers=16):
@@ -322,6 +368,11 @@ def verify_absent(workers=16):
     """
     led = pd.read_csv(os.path.join(ROOT, "manifests", "coverage_ledger.csv"))
     todo = led[(led.tier_role == "TARGET") & (led.status == "PARTIAL")]
+    # 아카이브가 제공하지 않는 종류(daily_qv 등)는 404 가 '없음' 의 증거가 아니다.
+    # 기록하면 REST 로 채울 수 있는 것을 '취득 불가' 로 포기하게 된다.
+    for _, r in todo[~todo.kind.isin(ARCHIVE_KINDS)].iterrows():
+        print(f"  - {r.kind}/{r.symbol}: 아카이브 대상 아님. 확인하지 않는다")
+    todo = todo[todo.kind.isin(ARCHIVE_KINDS)]
     print(f"확인할 결손 시리즈 {len(todo)}개\n")
 
     checks, meta = [], []
@@ -383,13 +434,14 @@ def verify_absent(workers=16):
         else:
             print(f"  ! {kind}/{sym}/{itv} {a:%Y-%m-%d}~{b:%Y-%m-%d}: "
                   f"{present}/{len(seg)} 단위가 존재한다. 수집기로 재시도 대상")
+    merged, n_ext, n_new = merge_absent(load_absent_rows(), rows)
     if rows:
         with open(ABSENT_CSV, "w", newline="", encoding="utf-8-sig") as f:
-            w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            w = csv.DictWriter(f, fieldnames=ABSENT_FIELDS)
             w.writeheader()
-            w.writerows(rows)
-    print(f"\n확인 불가(IMPOSSIBLE) 구간 {len(rows)}개를 "
-          f"{os.path.relpath(ABSENT_CSV, ROOT)} 에 기록했다.")
+            w.writerows(merged)
+    print(f"\n확인 불가(IMPOSSIBLE) 구간 {len(rows)}개 (기존 연장 {n_ext} · 신규 {n_new}) — "
+          f"{os.path.relpath(ABSENT_CSV, ROOT)} 총 {len(merged)}행.")
     print("원장을 다시 생성하면 '채워야 할 구멍' 에서 제외된다.")
 
 

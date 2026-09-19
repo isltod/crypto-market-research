@@ -1383,11 +1383,6 @@ datalake/raw/binance_um/klines/symbol=BSVUSDT/interval=1d/all.parquet,klines,BSV
 datalake/raw/binance_um/klines/symbol=BSWUSDT/interval=1d/all.parquet,klines,BSWUSDT,1d,all,726,2024-09-05 00:00,2026-08-31 00:00,ete:data/universe/klines_1d/BSWUSDT.pkl,ARCHIVE,0,0,2026-09-10 09:13
 datalake/raw/binance_um/klines/symbol=BTCDOMUSDT/interval=1d/all.parquet,klines,BTCDOMUSDT,1d,all,1704,2022-01-01 00:00,2026-08-31 00:00,ete:data/universe/klines_1d/BTCDOMUSDT.pkl,ARCHIVE,0,0,2026-09-10 09:13
 datalake/raw/binance_um/klines/symbol=BTCSTUSDT/interval=1d/all.parquet,klines,BTCSTUSDT,1d,all,1642,2022-01-01 00:00,2026-06-30 00:00,ete:data/universe/klines_1d/BTCSTUSDT.pkl,ARCHIVE,0,0,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=15m/2022.parquet,klines,BTCUSDT,15m,2022,35040,2022-01-01 00:00,2022-12-31 23:45,ete:data/universe/klines_15m/BTCUSDT.parquet; cabt_drl:data/BTCUSDT_15m.csv; cabt_drl:data/BTCUSDT_15m_2022_2024.csv; ete:data/btc_15m_4years_cache.csv; ete:data/btc_15m_6months_cache.csv,ARCHIVE+REST,315890,14,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=15m/2023.parquet,klines,BTCUSDT,15m,2023,35040,2023-01-01 00:00,2023-12-31 23:45,ete:data/universe/klines_15m/BTCUSDT.parquet; cabt_drl:data/BTCUSDT_15m.csv; cabt_drl:data/BTCUSDT_15m_2022_2024.csv; ete:data/btc_15m_4years_cache.csv; ete:data/btc_15m_6months_cache.csv,ARCHIVE+REST,315890,14,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=15m/2024.parquet,klines,BTCUSDT,15m,2024,35136,2024-01-01 00:00,2024-12-31 23:45,ete:data/universe/klines_15m/BTCUSDT.parquet; cabt_drl:data/BTCUSDT_15m.csv; cabt_drl:data/BTCUSDT_15m_2022_2024.csv; ete:data/btc_15m_4years_cache.csv; ete:data/btc_15m_6months_cache.csv,ARCHIVE+REST,315890,14,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=15m/2025.parquet,klines,BTCUSDT,15m,2025,35040,2025-01-01 00:00,2025-12-31 23:45,ete:data/universe/klines_15m/BTCUSDT.parquet; cabt_drl:data/BTCUSDT_15m.csv; cabt_drl:data/BTCUSDT_15m_2022_2024.csv; ete:data/btc_15m_4years_cache.csv; ete:data/btc_15m_6months_cache.csv,ARCHIVE+REST,315890,14,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=15m/2026.parquet,klines,BTCUSDT,15m,2026,23361,2026-01-01 00:00,2026-09-01 08:00,ete:data/universe/klines_15m/BTCUSDT.parquet; cabt_drl:data/BTCUSDT_15m.csv; cabt_drl:data/BTCUSDT_15m_2022_2024.csv; ete:data/btc_15m_4years_cache.csv; ete:data/btc_15m_6months_cache.csv,ARCHIVE+REST,315890,14,2026-09-10 09:13
 datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1d/all.parquet,klines,BTCUSDT,1d,all,1704,2022-01-01 00:00,2026-08-31 00:00,ete:data/universe/klines_1d/BTCUSDT.pkl,ARCHIVE,0,0,2026-09-10 09:13
 datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1h/2021.parquet,klines,BTCUSDT,1h,2021,8760,2021-01-01 00:00,2021-12-31 23:00,cabt_drl:data/BTCUSDT_1h.csv; cabt_drl:data/BTCUSDT_1h_2021_2024.csv; cabt_drl:data/BTCUSDT_1h_2022_2024.csv; cabt_drl:data/BTCUSDT_1h_2024_OOS.csv; cabt_drl:data/BTCUSDT_1h_2025_2026_vault.csv; cabt_drl:data/BTCUSDT_1h_4years_full.csv; cabt_drl:data/universe/klines/BTCUSDT.csv,REST,104452,0,2026-09-10 09:13
 datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1h/2022.parquet,klines,BTCUSDT,1h,2022,8760,2022-01-01 00:00,2022-12-31 23:00,cabt_drl:data/BTCUSDT_1h.csv; cabt_drl:data/BTCUSDT_1h_2021_2024.csv; cabt_drl:data/BTCUSDT_1h_2022_2024.csv; cabt_drl:data/BTCUSDT_1h_2024_OOS.csv; cabt_drl:data/BTCUSDT_1h_2025_2026_vault.csv; cabt_drl:data/BTCUSDT_1h_4years_full.csv; cabt_drl:data/universe/klines/BTCUSDT.csv,REST,104452,0,2026-09-10 09:13
@@ -1454,12 +1449,6 @@ datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2026-08.parquet,klines
 datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=30m/2022.parquet,klines,BTCUSDT,30m,2022,17520,2022-01-01 00:00,2022-12-31 23:30,cabt_drl:data/BTCUSDT_30m.csv; cabt_drl:data/BTCUSDT_30m_2022_2024.csv,REST,24817,0,2026-09-10 09:13
 datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=30m/2023.parquet,klines,BTCUSDT,30m,2023,17520,2023-01-01 00:00,2023-12-31 23:30,cabt_drl:data/BTCUSDT_30m.csv; cabt_drl:data/BTCUSDT_30m_2022_2024.csv,REST,24817,0,2026-09-10 09:13
 datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=30m/2024.parquet,klines,BTCUSDT,30m,2024,7297,2024-01-01 00:00,2024-06-01 00:00,cabt_drl:data/BTCUSDT_30m.csv; cabt_drl:data/BTCUSDT_30m_2022_2024.csv,REST,24817,0,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2021.parquet,klines,BTCUSDT,5m,2021,105120,2021-01-01 00:00,2021-12-31 23:55,ete:data/flow/btcusdt_5m.parquet; cabt_drl:data/BTCUSDT_5m.csv; cabt_drl:data/BTCUSDT_5m_2021.csv; cabt_drl:data/BTCUSDT_5m_2022_2024.csv; ete:data/btc_5m_4years_cache.csv,ARCHIVE+REST,893667,38,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2022.parquet,klines,BTCUSDT,5m,2022,105120,2022-01-01 00:00,2022-12-31 23:55,ete:data/flow/btcusdt_5m.parquet; cabt_drl:data/BTCUSDT_5m.csv; cabt_drl:data/BTCUSDT_5m_2021.csv; cabt_drl:data/BTCUSDT_5m_2022_2024.csv; ete:data/btc_5m_4years_cache.csv,ARCHIVE+REST,893667,38,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2023.parquet,klines,BTCUSDT,5m,2023,105120,2023-01-01 00:00,2023-12-31 23:55,ete:data/flow/btcusdt_5m.parquet; cabt_drl:data/BTCUSDT_5m.csv; cabt_drl:data/BTCUSDT_5m_2021.csv; cabt_drl:data/BTCUSDT_5m_2022_2024.csv; ete:data/btc_5m_4years_cache.csv,ARCHIVE+REST,893667,38,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2024.parquet,klines,BTCUSDT,5m,2024,105408,2024-01-01 00:00,2024-12-31 23:55,ete:data/flow/btcusdt_5m.parquet; cabt_drl:data/BTCUSDT_5m.csv; cabt_drl:data/BTCUSDT_5m_2021.csv; cabt_drl:data/BTCUSDT_5m_2022_2024.csv; ete:data/btc_5m_4years_cache.csv,ARCHIVE+REST,893667,38,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2025.parquet,klines,BTCUSDT,5m,2025,105120,2025-01-01 00:00,2025-12-31 23:55,ete:data/flow/btcusdt_5m.parquet; cabt_drl:data/BTCUSDT_5m.csv; cabt_drl:data/BTCUSDT_5m_2021.csv; cabt_drl:data/BTCUSDT_5m_2022_2024.csv; ete:data/btc_5m_4years_cache.csv,ARCHIVE+REST,893667,38,2026-09-10 09:13
-datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2026.parquet,klines,BTCUSDT,5m,2026,71291,2026-01-01 00:00,2026-09-05 12:50,ete:data/flow/btcusdt_5m.parquet; cabt_drl:data/BTCUSDT_5m.csv; cabt_drl:data/BTCUSDT_5m_2021.csv; cabt_drl:data/BTCUSDT_5m_2022_2024.csv; ete:data/btc_5m_4years_cache.csv,ARCHIVE+REST,893667,38,2026-09-10 09:13
 datalake/raw/binance_um/klines/symbol=BTRUSDT/interval=1d/all.parquet,klines,BTRUSDT,1d,all,370,2025-08-27 00:00,2026-08-31 00:00,ete:data/universe/klines_1d/BTRUSDT.pkl,ARCHIVE,0,0,2026-09-10 09:13
 datalake/raw/binance_um/klines/symbol=BTSUSDT/interval=1d/all.parquet,klines,BTSUSDT,1d,all,879,2022-01-01 00:00,2024-05-28 00:00,ete:data/universe/klines_1d/BTSUSDT.pkl,ARCHIVE,0,0,2026-09-10 09:13
 datalake/raw/binance_um/klines/symbol=BTTUSDT/interval=1d/all.parquet,klines,BTTUSDT,1d,all,26,2022-01-01 00:00,2022-01-26 00:00,ete:data/universe/klines_1d/BTTUSDT.pkl,ARCHIVE,0,0,2026-09-10 09:13
@@ -3395,3 +3384,177 @@ datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2020-09.parquet,klines
 datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2020-10.parquet,klines,BTCUSDT,1m,2020-10,44640,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-13 08:12
 datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2020-11.parquet,klines,BTCUSDT,1m,2020-11,43200,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-13 08:12
 datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=1m/2020-12.parquet,klines,BTCUSDT,1m,2020-12,44640,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-13 08:12
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2021.parquet,klines,BTCUSDT,5m,2021,105120,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2022.parquet,klines,BTCUSDT,5m,2022,105120,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2023.parquet,klines,BTCUSDT,5m,2023,105120,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2024.parquet,klines,BTCUSDT,5m,2024,105408,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2025.parquet,klines,BTCUSDT,5m,2025,105120,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=5m/2026.parquet,klines,BTCUSDT,5m,2026,74880,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=15m/2022.parquet,klines,BTCUSDT,15m,2022,35040,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=15m/2023.parquet,klines,BTCUSDT,15m,2023,35040,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=15m/2024.parquet,klines,BTCUSDT,15m,2024,35136,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=15m/2025.parquet,klines,BTCUSDT,15m,2025,35040,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BTCUSDT/interval=15m/2026.parquet,klines,BTCUSDT,15m,2026,24960,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:52
+datalake/raw/binance_um/klines/symbol=BZUSDT/interval=15m/2026.parquet,klines,BZUSDT,15m,2026,16284,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CLUSDT/interval=15m/2026.parquet,klines,CLUSDT,15m,2026,16284,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=DRAMUSDT/interval=15m/2026.parquet,klines,DRAMUSDT,15m,2026,11752,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=EWYUSDT/interval=15m/2026.parquet,klines,EWYUSDT,15m,2026,17802,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=INTCUSDT/interval=15m/2026.parquet,klines,INTCUSDT,15m,2026,21831,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=MRVLUSDT/interval=15m/2026.parquet,klines,MRVLUSDT,15m,2026,12040,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=MUUSDT/interval=15m/2026.parquet,klines,MUUSDT,15m,2026,15691,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=PAXGUSDT/interval=15m/2025.parquet,klines,PAXGUSDT,15m,2025,26838,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=PAXGUSDT/interval=15m/2026.parquet,klines,PAXGUSDT,15m,2026,24960,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=SAMSUNGUSDT/interval=15m/2026.parquet,klines,SAMSUNGUSDT,15m,2026,10356,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=SKHYNIXUSDT/interval=15m/2026.parquet,klines,SKHYNIXUSDT,15m,2026,10356,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=SNDKUSDT/interval=15m/2026.parquet,klines,SNDKUSDT,15m,2026,15690,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=SOXLUSDT/interval=15m/2026.parquet,klines,SOXLUSDT,15m,2026,12040,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=SPCXUSDT/interval=15m/2026.parquet,klines,SPCXUSDT,15m,2026,11501,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=XAGUSDT/interval=15m/2026.parquet,klines,XAGUSDT,15m,2026,24344,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=XAUUSDT/interval=15m/2025.parquet,klines,XAUUSDT,15m,2025,1984,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=XAUUSDT/interval=15m/2026.parquet,klines,XAUUSDT,15m,2026,24960,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=ALLUSDT/interval=1d/all.parquet,klines,ALLUSDT,1d,all,408,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=AVGOUSDT/interval=1d/all.parquet,klines,AVGOUSDT,1d,all,151,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=AXTIUSDT/interval=1d/all.parquet,klines,AXTIUSDT,1d,all,102,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BABAUSDT/interval=1d/all.parquet,klines,BABAUSDT,1d,all,151,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BBXUSDT/interval=1d/all.parquet,klines,BBXUSDT,1d,all,109,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BEUSDT/interval=1d/all.parquet,klines,BEUSDT,1d,all,115,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BITOUSDT/interval=1d/all.parquet,klines,BITOUSDT,1d,all,53,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BLUEBIRDUSDT/interval=1d/all.parquet,klines,BLUEBIRDUSDT,1d,all,574,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BMNRUSDT/interval=1d/all.parquet,klines,BMNRUSDT,1d,all,99,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BNCUSDT/interval=1d/all.parquet,klines,BNCUSDT,1d,all,71,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BOTUSDT/interval=1d/all.parquet,klines,BOTUSDT,1d,all,71,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BRKBUSDT/interval=1d/all.parquet,klines,BRKBUSDT,1d,all,123,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BSPUSDT/interval=1d/all.parquet,klines,BSPUSDT,1d,all,78,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BTCDOMUSDT/interval=1d/all.parquet,klines,BTCDOMUSDT,1d,all,1721,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=BXUSDT/interval=1d/all.parquet,klines,BXUSDT,1d,all,102,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CATUSDT/interval=1d/all.parquet,klines,CATUSDT,1d,all,78,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CBRSUSDT/interval=1d/all.parquet,klines,CBRSUSDT,1d,all,122,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CIENUSDT/interval=1d/all.parquet,klines,CIENUSDT,1d,all,88,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=COHRUSDT/interval=1d/all.parquet,klines,COHRUSDT,1d,all,115,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=COPPERUSDT/interval=1d/all.parquet,klines,COPPERUSDT,1d,all,196,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=COSTUSDT/interval=1d/all.parquet,klines,COSTUSDT,1d,all,101,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CRDOUSDT/interval=1d/all.parquet,klines,CRDOUSDT,1d,all,102,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CRMUSDT/interval=1d/all.parquet,klines,CRMUSDT,1d,all,107,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CRWDUSDT/interval=1d/all.parquet,klines,CRWDUSDT,1d,all,102,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CRWVUSDT/interval=1d/all.parquet,klines,CRWVUSDT,1d,all,123,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CSCOUSDT/interval=1d/all.parquet,klines,CSCOUSDT,1d,all,126,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CSOPSAMSUNG2LUSDT/interval=1d/all.parquet,klines,CSOPSAMSUNG2LUSDT,1d,all,38,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CSOPSKHYNIX2LUSDT/interval=1d/all.parquet,klines,CSOPSKHYNIX2LUSDT,1d,all,38,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=CXMTUSDT/interval=1d/all.parquet,klines,CXMTUSDT,1d,all,31,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=DEFIUSDT/interval=1d/all.parquet,klines,DEFIUSDT,1d,all,2086,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=DELLUSDT/interval=1d/all.parquet,klines,DELLUSDT,1d,all,107,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=DISUSDT/interval=1d/all.parquet,klines,DISUSDT,1d,all,126,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=DJTUSDT/interval=1d/all.parquet,klines,DJTUSDT,1d,all,24,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=DKNGUSDT/interval=1d/all.parquet,klines,DKNGUSDT,1d,all,100,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=EBAYUSDT/interval=1d/all.parquet,klines,EBAYUSDT,1d,all,101,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=EWJUSDT/interval=1d/all.parquet,klines,EWJUSDT,1d,all,183,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=EWTUSDT/interval=1d/all.parquet,klines,EWTUSDT,1d,all,109,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=EWZUSDT/interval=1d/all.parquet,klines,EWZUSDT,1d,all,100,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=FLEXUSDT/interval=1d/all.parquet,klines,FLEXUSDT,1d,all,78,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=FLNCUSDT/interval=1d/all.parquet,klines,FLNCUSDT,1d,all,123,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=FOOTBALLUSDT/interval=1d/all.parquet,klines,FOOTBALLUSDT,1d,all,636,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=FWDIUSDT/interval=1d/all.parquet,klines,FWDIUSDT,1d,all,71,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=GDXUSDT/interval=1d/all.parquet,klines,GDXUSDT,1d,all,32,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=GEVUSDT/interval=1d/all.parquet,klines,GEVUSDT,1d,all,70,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=GIGADEVUSDT/interval=1d/all.parquet,klines,GIGADEVUSDT,1d,all,46,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=GLWUSDT/interval=1d/all.parquet,klines,GLWUSDT,1d,all,99,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=GMEUSDT/interval=1d/all.parquet,klines,GMEUSDT,1d,all,100,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=GSUSDT/interval=1d/all.parquet,klines,GSUSDT,1d,all,51,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=HANMIUSDT/interval=1d/all.parquet,klines,HANMIUSDT,1d,all,35,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=HDUSDT/interval=1d/all.parquet,klines,HDUSDT,1d,all,126,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=HIMSUSDT/interval=1d/all.parquet,klines,HIMSUSDT,1d,all,101,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=HK0700USDT/interval=1d/all.parquet,klines,HK0700USDT,1d,all,58,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=HK1810USDT/interval=1d/all.parquet,klines,HK1810USDT,1d,all,58,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=HPEUSDT/interval=1d/all.parquet,klines,HPEUSDT,1d,all,102,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=HYUNDAIUSDT/interval=1d/all.parquet,klines,HYUNDAIUSDT,1d,all,108,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=IBMUSDT/interval=1d/all.parquet,klines,IBMUSDT,1d,all,107,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=INTWUSDT/interval=1d/all.parquet,klines,INTWUSDT,1d,all,71,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=IONQUSDT/interval=1d/all.parquet,klines,IONQUSDT,1d,all,21,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=IRENUSDT/interval=1d/all.parquet,klines,IRENUSDT,1d,all,107,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=IWMUSDT/interval=1d/all.parquet,klines,IWMUSDT,1d,all,102,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=JPMUSDT/interval=1d/all.parquet,klines,JPMUSDT,1d,all,123,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=KLACUSDT/interval=1d/all.parquet,klines,KLACUSDT,1d,all,88,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=KODEX200USDT/interval=1d/all.parquet,klines,KODEX200USDT,1d,all,35,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=KORUUSDT/interval=1d/all.parquet,klines,KORUUSDT,1d,all,88,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=KOUSDT/interval=1d/all.parquet,klines,KOUSDT,1d,all,43,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=KSTRUSDT/interval=1d/all.parquet,klines,KSTRUSDT,1d,all,78,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=KUAISHOUUSDT/interval=1d/all.parquet,klines,KUAISHOUUSDT,1d,all,38,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=LGELECTRONICSUSDT/interval=1d/all.parquet,klines,LGELECTRONICSUSDT,1d,all,35,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=LITEUSDT/interval=1d/all.parquet,klines,LITEUSDT,1d,all,126,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=LLYUSDT/interval=1d/all.parquet,klines,LLYUSDT,1d,all,109,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=LRCXUSDT/interval=1d/all.parquet,klines,LRCXUSDT,1d,all,88,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=LYTEUSDT/interval=1d/all.parquet,klines,LYTEUSDT,1d,all,32,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=MARAUSDT/interval=1d/all.parquet,klines,MARAUSDT,1d,all,21,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=MEITUANUSDT/interval=1d/all.parquet,klines,MEITUANUSDT,1d,all,38,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=MINIMAXUSDT/interval=1d/all.parquet,klines,MINIMAXUSDT,1d,all,63,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=MRKUSDT/interval=1d/all.parquet,klines,MRKUSDT,1d,all,21,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=MRNAUSDT/interval=1d/all.parquet,klines,MRNAUSDT,1d,all,24,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=MUUUSDT/interval=1d/all.parquet,klines,MUUUSDT,1d,all,64,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=MVLLUSDT/interval=1d/all.parquet,klines,MVLLUSDT,1d,all,81,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=NATGASUSDT/interval=1d/all.parquet,klines,NATGASUSDT,1d,all,170,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=NAVERUSDT/interval=1d/all.parquet,klines,NAVERUSDT,1d,all,35,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=NBISUSDT/interval=1d/all.parquet,klines,NBISUSDT,1d,all,115,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=NETUSDT/interval=1d/all.parquet,klines,NETUSDT,1d,all,32,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=NOKUSDT/interval=1d/all.parquet,klines,NOKUSDT,1d,all,109,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=NOWUSDT/interval=1d/all.parquet,klines,NOWUSDT,1d,all,107,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=NVOUSDT/interval=1d/all.parquet,klines,NVOUSDT,1d,all,109,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=ONDSUSDT/interval=1d/all.parquet,klines,ONDSUSDT,1d,all,107,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=ORCLUSDT/interval=1d/all.parquet,klines,ORCLUSDT,1d,all,126,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=PANWUSDT/interval=1d/all.parquet,klines,PANWUSDT,1d,all,59,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=PAYPUSDT/interval=1d/all.parquet,klines,PAYPUSDT,1d,all,179,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=PDDUSDT/interval=1d/all.parquet,klines,PDDUSDT,1d,all,21,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=PENGUSDT/interval=1d/all.parquet,klines,PENGUSDT,1d,all,59,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=POPMARTUSDT/interval=1d/all.parquet,klines,POPMARTUSDT,1d,all,57,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=PYPLUSDT/interval=1d/all.parquet,klines,PYPLUSDT,1d,all,51,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=QCOMUSDT/interval=1d/all.parquet,klines,QCOMUSDT,1d,all,135,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=QNTXUSDT/interval=1d/all.parquet,klines,QNTXUSDT,1d,all,112,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=RAMUSDT/interval=1d/all.parquet,klines,RAMUSDT,1d,all,24,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=RDDTUSDT/interval=1d/all.parquet,klines,RDDTUSDT,1d,all,43,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=RIVNUSDT/interval=1d/all.parquet,klines,RIVNUSDT,1d,all,100,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=RKLBUSDT/interval=1d/all.parquet,klines,RKLBUSDT,1d,all,123,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=SAMSUNGEMUSDT/interval=1d/all.parquet,klines,SAMSUNGEMUSDT,1d,all,35,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:57
+datalake/raw/binance_um/klines/symbol=SHAZUSDT/interval=1d/all.parquet,klines,SHAZUSDT,1d,all,59,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SHOPUSDT/interval=1d/all.parquet,klines,SHOPUSDT,1d,all,32,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SKDDUSDT/interval=1d/all.parquet,klines,SKDDUSDT,1d,all,24,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SKHYUSDT/interval=1d/all.parquet,klines,SKHYUSDT,1d,all,70,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SKUUUSDT/interval=1d/all.parquet,klines,SKUUUSDT,1d,all,24,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SMCIUSDT/interval=1d/all.parquet,klines,SMCIUSDT,1d,all,88,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SMHUSDT/interval=1d/all.parquet,klines,SMHUSDT,1d,all,51,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SNOWUSDT/interval=1d/all.parquet,klines,SNOWUSDT,1d,all,70,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SNXXUSDT/interval=1d/all.parquet,klines,SNXXUSDT,1d,all,71,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SOFIUSDT/interval=1d/all.parquet,klines,SOFIUSDT,1d,all,59,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SONYUSDT/interval=1d/all.parquet,klines,SONYUSDT,1d,all,88,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SOXSUSDT/interval=1d/all.parquet,klines,SOXSUSDT,1d,all,64,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=SQQQUSDT/interval=1d/all.parquet,klines,SQQQUSDT,1d,all,81,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=STRCUSDT/interval=1d/all.parquet,klines,STRCUSDT,1d,all,78,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=STXXUSDT/interval=1d/all.parquet,klines,STXXUSDT,1d,all,99,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=TBTUSDT/interval=1d/all.parquet,klines,TBTUSDT,1d,all,53,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=TEMUSDT/interval=1d/all.parquet,klines,TEMUSDT,1d,all,21,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=TENCENTUSDT/interval=1d/all.parquet,klines,TENCENTUSDT,1d,all,58,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=TERUSDT/interval=1d/all.parquet,klines,TERUSDT,1d,all,78,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=TMFUSDT/interval=1d/all.parquet,klines,TMFUSDT,1d,all,53,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=TQQQUSDT/interval=1d/all.parquet,klines,TQQQUSDT,1d,all,81,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=TSMUSDT/interval=1d/all.parquet,klines,TSMUSDT,1d,all,165,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=TTWOUSDT/interval=1d/all.parquet,klines,TTWOUSDT,1d,all,78,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=TXNUSDT/interval=1d/all.parquet,klines,TXNUSDT,1d,all,78,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=TZAUSDT/interval=1d/all.parquet,klines,TZAUSDT,1d,all,64,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=UBERUSDT/interval=1d/all.parquet,klines,UBERUSDT,1d,all,126,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=UNITREEUSDT/interval=1d/all.parquet,klines,UNITREEUSDT,1d,all,30,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=URNMUSDT/interval=1d/all.parquet,klines,URNMUSDT,1d,all,101,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=USARUSDT/interval=1d/all.parquet,klines,USARUSDT,1d,all,135,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=USDCUSDT/interval=1d/all.parquet,klines,USDCUSDT,1d,all,1286,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=UVXYUSDT/interval=1d/all.parquet,klines,UVXYUSDT,1d,all,99,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=VRTUSDT/interval=1d/all.parquet,klines,VRTUSDT,1d,all,70,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=VSTUSDT/interval=1d/all.parquet,klines,VSTUSDT,1d,all,32,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=VUSDT/interval=1d/all.parquet,klines,VUSDT,1d,all,123,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=WDCUSDT/interval=1d/all.parquet,klines,WDCUSDT,1d,all,115,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=WENUSDT/interval=1d/all.parquet,klines,WENUSDT,1d,all,71,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=WMTUSDT/interval=1d/all.parquet,klines,WMTUSDT,1d,all,123,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=XAUTUSDT/interval=1d/all.parquet,klines,XAUTUSDT,1d,all,176,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=XBIUSDT/interval=1d/all.parquet,klines,XBIUSDT,1d,all,71,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=XLEUSDT/interval=1d/all.parquet,klines,XLEUSDT,1d,all,100,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=XPDUSDT/interval=1d/all.parquet,klines,XPDUSDT,1d,all,231,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=XPTUSDT/interval=1d/all.parquet,klines,XPTUSDT,1d,all,231,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=ZHIPUUSDT/interval=1d/all.parquet,klines,ZHIPUUSDT,1d,all,63,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=ZHONGJIUSDT/interval=1d/all.parquet,klines,ZHONGJIUSDT,1d,all,35,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
+datalake/raw/binance_um/klines/symbol=ZMUSDT/interval=1d/all.parquet,klines,ZMUSDT,1d,all,100,,,archive:https://data.binance.vision/data/futures/um,ARCHIVE,,,2026-09-19 06:58
