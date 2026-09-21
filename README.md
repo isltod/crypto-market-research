@@ -29,7 +29,7 @@
 | 멱등 수집기 | 완료 |
 | 2021년 소급 | 완료 — 취득 가능한 결손 0건. 부재 29건은 검증 기록 |
 
-`datalake/` 3,107파일 2.2GB, 46,319,581행. `.gitignore` 대상이며 `manifests/` 로 추적된다.
+`datalake/` 3,173파일 2.5GB, 49,091,535행. `.gitignore` 대상이며 `manifests/` 로 추적된다.
 
 ### 구조 — 설계 완료, 이관 진행 중
 
@@ -56,6 +56,9 @@ cd viewer && npm install && npm start
 
 # 실험 run 과 뷰어 리샘플의 정렬 검증 (진입·청산 봉 종가 == trades.csv)
 cd viewer && node tools/check_run.js ceiling btcusdt_5m_l100
+
+# 노드 집합·국면 검출기 run 재생성 (research/extreme_breakout → artifacts/, architecture §7-6)
+.venv/Scripts/python -X utf8 research/extreme_breakout/exp/export_viewer.py
 ```
 
 ### 원장 갱신

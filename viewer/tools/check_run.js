@@ -20,6 +20,7 @@ async function main() {
 
   const run = await artifacts.getRun(strategy, runId);
   if (!run) throw new Error(`run 없음: ${strategy}/${runId}`);
+  if (run.meta.kind === 'node_sets') return checkNodeSets(run);
   const { meta, trades, markers, equity } = run;
   const interval = TF_NAME[meta.tf_min];
   const t0 = performance.now();
@@ -63,6 +64,42 @@ async function main() {
   const days = (new Date(meta.period.train_end + 'Z') - new Date(meta.period.train_start + 'Z')) / 86400e3;
   console.log(`equity 끝값 ${last.equity.toFixed(1)}%  (${days.toFixed(0)}일 · ${(last.equity / days).toFixed(2)}%/일)  최대낙폭 ${Math.max(...equity.map((e) => e.drawdown)).toFixed(2)}%`);
   process.exit(missing + mismatch === 0 && sig === trades.length ? 0 : 1);
+}
+
+/**
+ * kind=node_sets (architecture §7-6): 노드는 1m 사건이므로 (1) 모든 노드 시각이 1m 봉으로 존재하고
+ * (2) 계층이 meta 의 중첩 규칙(D⊂A⊂C⊂B → 1~4)에 맞게 1~4 만 있으며 (3) states 조회가 버퍼 범위·해상도로 캔들 시각과 일치하는지 본다.
+ */
+async function checkNodeSets(run) {
+  const { meta, markers, strategy, run_id: runId } = run;
+  const t0 = performance.now();
+  const times = new Set();
+  let start = new Date(meta.period.train_start + 'Z').toISOString();
+  const end = new Date(new Date(meta.period.train_end + 'Z').getTime() + 1000).toISOString();
+  for (;;) {
+    const r = await datalake.getKlines({ symbol: meta.symbol, interval: '1m', start, end, limit: 20000, dir: 'forward' });
+    for (const c of r.candles) times.add(c.time);
+    if (!r.meta.has_more || !r.candles.length) break;
+    start = new Date((r.meta.end + 60) * 1000).toISOString();
+  }
+  console.log(`${strategy}/${runId}  ${meta.symbol} 1m  캔들 ${times.size.toLocaleString()} (${Math.round(performance.now() - t0)}ms)`);
+  const nodes = markers.filter((m) => m.type === 'node');
+  const missing = markers.filter((m) => !times.has(m.time)).length;
+  const bursts = nodes.filter((m) => m.burst_first === 1).length;
+  console.log(`A 시각  노드 ${nodes.length.toLocaleString()} (버스트 시작 ${bursts.toLocaleString()}) 중 1m 봉 없음 ${missing}  →  ${missing === 0 ? 'PASS' : 'FAIL'}`);
+  const badTier = nodes.filter((m) => (m.def === 'B') !== (m.tier >= 1 && m.tier <= 4)).length;
+  const tiers = [1, 2, 3, 4].map((t) => nodes.filter((m) => m.tier === t).length);
+  console.log(`B 계층  1~4 = ${tiers.join(' / ')} (B 노드 ${nodes.filter((m) => m.def === 'B').length}) · 규칙 위반 ${badTier}  →  ${badTier === 0 ? 'PASS' : 'FAIL'}`);
+  // C. states — 어느 하루를 1m·1h 로 받아 캔들 시각과 맞는지
+  const day = '2022-03-01';
+  const k1 = await datalake.getKlines({ symbol: meta.symbol, interval: '1m', start: day, end: '2022-03-02', limit: 2000, dir: 'forward' });
+  const s1 = await artifacts.getStates(strategy, runId, { start: day, end: '2022-03-02', interval: '1m' });
+  const k2 = await datalake.getKlines({ symbol: meta.symbol, interval: '1h', start: day, end: '2022-03-02', limit: 2000, dir: 'forward' });
+  const s2 = await artifacts.getStates(strategy, runId, { start: day, end: '2022-03-02', interval: '1h' });
+  const same = (k, s) => k.candles.length === s.length && k.candles.every((c, i) => c.time === s[i].time);
+  const okC = same(k1, s1) && same(k2, s2);
+  console.log(`C states  ${day} 1m ${s1.length}/${k1.candles.length} · 1h ${s2.length}/${k2.candles.length} 시각 일치  →  ${okC ? 'PASS' : 'FAIL'}`);
+  process.exit(missing === 0 && badTier === 0 && okC ? 0 : 1);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

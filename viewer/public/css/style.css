@@ -96,5 +96,47 @@ button:disabled { opacity: .5; cursor: default; }
 .tz input { margin: 0; }
 #runSelect { min-width: 200px; font-family: ui-monospace, Consolas, monospace; }
 
-#chartContainer { flex: 1 1 auto; min-height: 0; }
+#chartWrap { flex: 1 1 auto; min-height: 0; position: relative; }
+#chartContainer { height: 100%; }
+
+/* node_sets run 일 때만 보이는 것 / trades run 일 때만 보이는 것 */
+.only-nodes { display: none; }
+.only-trades, .only-nodes { align-items: center; gap: 8px; }
+body.node-sets .only-nodes { display: inline-flex; }
+body.node-sets .only-trades { display: none; }
+body:not(.node-sets) .only-trades { display: inline-flex; }
+.bar-status { height: 24px; font-size: 12px; }
+body.node-sets .bar-status { display: flex; }
+.status b { color: #f1f5f9; }
+
+select.mini, button.mini { height: 22px; padding: 0 4px; font-size: 11px; min-width: 0; }
+button.mini { background: #1e293b; border-color: #334155; color: var(--text); padding: 0 8px; }
+
+/* 리본 범례 — 차트 왼쪽 위에 겹쳐 띠마다 이름 */
+#ribbonLegend { position: absolute; left: 4px; top: 0; z-index: 3; pointer-events: none; }
+#ribbonLegend span {
+  position: absolute; left: 0; display: flex; align-items: center;
+  font-size: 10px; line-height: 1; white-space: nowrap; opacity: .85;
+  text-shadow: 0 0 3px #000;
+}
 #equityContainer { flex: 0 0 22%; min-height: 120px; border-top: 1px solid var(--line); }
+
+/* 도움말 — 차트 왼쪽 위 버튼, 누르면 단축키 표가 겹쳐 뜬다 */
+#helpBtn {
+  position: absolute; left: 8px; top: 8px; z-index: 5;
+  width: 22px; height: 22px; padding: 0; border-radius: 11px;
+  background: #1e293b; border: 1px solid #334155; color: var(--muted); font-weight: 700; font-size: 12px; line-height: 20px;
+}
+#helpBtn:hover { color: #fff; border-color: #64748b; }
+#helpPanel {
+  position: absolute; left: 8px; top: 36px; z-index: 6; max-width: 560px; max-height: calc(100% - 48px); overflow: auto;
+  background: rgba(15, 23, 42, 0.96); border: 1px solid #334155; border-radius: 6px; padding: 8px 12px 10px;
+  font-size: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.5);
+}
+#helpPanel .help-title { font-weight: 700; color: #fff; margin-bottom: 4px; display: flex; justify-content: space-between; }
+#helpPanel .help-close { cursor: pointer; color: var(--muted); }
+#helpPanel .help-close:hover { color: #fff; }
+#helpPanel table { border-collapse: collapse; }
+#helpPanel th { text-align: left; color: #93c5fd; padding: 6px 0 2px; font-weight: 600; }
+#helpPanel td { padding: 1px 10px 1px 0; vertical-align: top; }
+#helpPanel td:first-child { font-family: ui-monospace, Consolas, monospace; color: #e2e8f0; white-space: nowrap; }
