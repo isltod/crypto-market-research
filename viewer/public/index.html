@@ -26,22 +26,77 @@
     <span id="statusBadge" class="badge">연결 중</span>
   </div>
 
-  <!-- 2행: 레이어 -->
+  <!-- 2행: 레이어. run 종류(trades / node_sets)에 따라 칩 묶음이 바뀐다 (body.node-sets) -->
   <div class="bar bar-layers">
     <span class="label">레이어</span>
     <span class="chip on">캔들</span>
     <span class="chip on">거래량</span>
-    <span class="chip layer" data-layer="markers" title="markers.csv — 체결 봉에 L/S">진입/청산 마커</span>
-    <span class="chip layer" data-layer="regime" title="trades.csv — side 구간 배경색">국면 배경</span>
-    <span class="chip" title="bands.csv — 아직 없음">밴드</span>
-    <span class="chip layer" data-layer="equity" title="equity.csv — 하단 판">자산곡선</span>
+    <span class="only-trades">
+      <span class="chip layer" data-layer="markers" title="markers.csv — 체결 봉에 L/S">진입/청산 마커</span>
+      <span class="chip layer" data-layer="regime" title="trades.csv — side 구간 배경색">국면 배경</span>
+      <span class="chip" title="bands.csv — 아직 없음">밴드</span>
+      <span class="chip layer" data-layer="equity" title="equity.csv — 하단 판">자산곡선</span>
+    </span>
+    <span class="only-nodes">
+      <span class="chip layer" data-layer="tiers" title="B 노드. 숫자 = 가장 좁은 정의 (1=D 2=A 3=C 4=B). 롱 하늘색(봉 아래) / 숏 노란색(봉 위). 진한 색 = 방향쪽 밴드 z≥1">노드 1~4</span>
+      <span class="chip layer" data-layer="g" title="G — 1m 폭발 봉 ∧ 밴드">G</span>
+      <span class="chip layer" data-layer="e" title="E — 밴드 2 전이 (부적합 판정, 기본 숨김)">E</span>
+      <span class="chip layer" data-layer="ribbon" title="검출기 5 (+ 오라클 2) 상태 띠. 회색 = 마스크 없음 [r]">리본</span>
+      <span class="chip layer" data-layer="agree" title="실시간 5종 중 on 개수를 회색 농도로. 오라클 켜면 core 밖 = 주황 [a]">동의 배경</span>
+      <span class="chip layer" data-layer="oracle" title="사후 정보: core·cusum 띠, core 밖 동의 배경 주황 [o]">오라클</span>
+      <span class="chip layer" data-layer="channel" title="화면 오른쪽 끝 봉 시각의 24h 고·저 OLS 회귀선(실선) 과 ±σ 밴드(점선) [c]">채널</span>
+      <span class="sep">│</span>
+      <span class="label" title="n / p 로 옮겨 다니는 곳 = 버스트의 첫 노드">버스트 시작</span>
+      <select id="jfDef" class="mini"><option value="">B+G</option><option value="B">B</option><option value="G">G</option></select>
+      <select id="jfDir" class="mini"><option value="">↑↓</option><option value="1">↑</option><option value="-1">↓</option></select>
+      <select id="jfTier" class="mini" title="B 노드 계층 이하 (1 이 가장 드묾)"><option value="4">계층≤4</option><option value="3">≤3</option><option value="2">≤2</option><option value="1">=1</option></select>
+      <select id="jfAgree" class="mini" title="그 시점 검출기 동의 수 이상"><option value="0">동의≥0</option><option value="1">≥1</option><option value="2">≥2</option><option value="3">≥3</option><option value="4">≥4</option><option value="5">=5</option></select>
+      <button id="prevJump" class="mini" title="이전 버스트 시작 [p]">◀</button>
+      <span id="jumpCount" class="meta"></span>
+      <button id="nextJump" class="mini" title="다음 버스트 시작 [n]">▶</button>
+    </span>
     <span id="runMeta" class="meta"></span>
     <span class="spacer"></span>
     <span id="rangeInfo" class="meta"></span>
   </div>
 
+  <!-- 3행 (node_sets 만): 커서 · 십자선 상태 -->
+  <div class="bar bar-status only-nodes">
+    <span id="cursorLine" class="meta status"></span>
+    <span class="spacer"></span>
+    <span id="hoverLine" class="meta status"></span>
+  </div>
+
   <!-- 차트: 나머지 전부. 자산곡선 판은 run 이 있을 때만 보인다 -->
-  <div id="chartContainer"></div>
+  <div id="chartWrap">
+    <div id="chartContainer"></div>
+    <div id="ribbonLegend" hidden></div>
+    <button id="helpBtn" title="단축키 [h]">?</button>
+    <div id="helpPanel" hidden>
+      <div class="help-title">단축키 <span class="help-close" id="helpClose">✕</span></div>
+      <table>
+        <tr><th colspan="2">이동</th></tr>
+        <tr><td>← →</td><td>보이는 폭의 10%</td></tr>
+        <tr><td>Ctrl + ← →</td><td>한 화면</td></tr>
+        <tr><td>Ctrl+Shift + ← →</td><td>요청 범위의 처음 / 끝</td></tr>
+        <tr><th colspan="2">노드 run (extreme_breakout)</th></tr>
+        <tr><td>n / p</td><td>다음 / 이전 버스트 시작 노드. 상단 필터(정의·방향·계층·동의 수) 적용</td></tr>
+        <tr><td>, / .</td><td>커서 1봉 뒤 / 앞 &nbsp;(Shift: 10봉)</td></tr>
+        <tr><td>Esc</td><td>커서 해제</td></tr>
+        <tr><td>o</td><td>오라클 (사후 정답 core·cusum 선, core 밖 동의 배경 주황)</td></tr>
+        <tr><td>c</td><td>채널 (화면 오른쪽 끝 봉 시각의 24h 고·저 OLS 회귀선 = 실선, 회귀선 ±σ = 점선(노드 밴드 자격 경계). 스크롤하면 따라감)</td></tr>
+        <tr><td>r</td><td>리본 (검출기 on 구간 선)</td></tr>
+        <tr><td>a</td><td>동의 배경 (실시간 5종 중 on 개수 = 알파)</td></tr>
+        <tr><td>h / ?</td><td>이 도움말</td></tr>
+        <tr><th colspan="2">읽는 법</th></tr>
+        <tr><td>1 2 3 4</td><td>B 노드. 가장 좁은 정의 (1=D 2=A 3=C 4=B). 롱은 봉 아래 하늘색, 숏은 봉 위 노란색, 진한 색 = 밴드 z≥1 (3+진함 = F)</td></tr>
+        <tr><td>2×5</td><td>5m 이상 뷰: 봉 안 노드 5개, 최소 계층 2</td></tr>
+        <tr><td>G / E</td><td>1m 폭발 봉 ∧ 밴드 (롱 하늘색 / 숏 노란색) / 밴드 2 전이 (보라, 기본 숨김)</td></tr>
+        <tr><td>리본 선</td><td>vr · mom · ppnl · gbm·c · gbm·cs (+ core · cusum). 선이 있는 구간 = on</td></tr>
+        <tr><td>배경</td><td>회색 농도 = 동의 수. 오라클 켜면 core 밖은 주황. 흰 줄 = 커서</td></tr>
+      </table>
+    </div>
+  </div>
   <div id="equityContainer" hidden></div>
 
   <script src="/js/chartManager.js"></script>
