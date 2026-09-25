@@ -60,8 +60,7 @@ function listRuns() {
         strategy, run_id: runId,
         symbol: meta.symbol, tf_min: meta.tf_min, n_trades: meta.n_trades,
         period: meta.period, kind: meta.kind,
-        files: ['trades', 'markers', 'bands', 'equity', 'channel'].filter((f) => fs.existsSync(path.join(dir, `${f}.csv`)))
-          .concat(fs.existsSync(path.join(dir, 'states.parquet')) ? ['states'] : []),
+        files: ['trades', 'markers', 'bands', 'equity', 'channel'].filter((f) => fs.existsSync(path.join(dir, `${f}.csv`))),
       });
     }
   }
@@ -94,45 +93,7 @@ async function getRun(strategy, runId) {
     readCsv(dir, 'equity', ['time']),
     readCsv(dir, 'channel', ['time']),
   ]);
-  const hasStates = fs.existsSync(path.join(dir, 'states.parquet'));
-  return { strategy, run_id: runId, meta, trades, markers, bands, equity, channel, has_states: hasStates };
+  return { strategy, run_id: runId, meta, trades, markers, bands, equity, channel };
 }
 
-const STATE_COLS = ['vr', 'mom', 'ppnl', 'gbm_core', 'gbm_cusum', 'core', 'cusum', 'agree'];
-const DUCK_INTERVAL = {
-  '1m': '1 minute', '5m': '5 minutes', '15m': '15 minutes', '30m': '30 minutes',
-  '1h': '1 hour', '4h': '4 hours', '1d': '1 day',
-};
-
-/**
- * 봉별 상태 — 버퍼 범위만, 요청 해상도로 접어서.
- *   1m: 원값 (1/0/−1). agree 는 0~5 또는 −1
- *   그 외: 봉 안 1m 중 마스크 있는 것의 on 비율(0~1, 없으면 null). agree 는 평균. cov = 마스크 있는 비율
- * 캔들과 같은 time_bucket 이라 봉 시각이 일치한다. 값의 의미(on 비율)는 클라이언트가 알파로 그린다.
- */
-async function getStates(strategy, runId, { start, end, interval = '1m' }) {
-  const p = path.join(runDir(strategy, runId), 'states.parquet');
-  if (!fs.existsSync(p)) return null;
-  if (!(interval in DUCK_INTERVAL)) throw new Error(`지원하지 않는 해상도: ${interval}`);
-  const file = p.replace(/\\/g, '/');
-  const where = [];
-  if (start) where.push(`timestamp >= '${new Date(start).toISOString().slice(0, 19)}'::TIMESTAMP`);
-  if (end) where.push(`timestamp < '${new Date(end).toISOString().slice(0, 19)}'::TIMESTAMP`);
-  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  let sql;
-  if (interval === '1m') {
-    sql = `SELECT epoch(timestamp)::BIGINT AS time, ${STATE_COLS.join(', ')} FROM read_parquet('${file}') ${whereSql} ORDER BY 1`;
-  } else {
-    const bucket = `time_bucket(INTERVAL '${DUCK_INTERVAL[interval]}', timestamp)`;
-    const agg = STATE_COLS.map((c) => (c === 'agree'
-      ? `avg(CASE WHEN agree >= 0 THEN agree END) AS agree`
-      : `avg(CASE WHEN ${c} >= 0 THEN ${c}::DOUBLE END) AS ${c}`)).join(', ');
-    sql = `SELECT epoch(${bucket})::BIGINT AS time, ${agg},
-                  avg(CASE WHEN agree >= 0 THEN 1.0 ELSE 0.0 END) AS cov
-             FROM read_parquet('${file}') ${whereSql} GROUP BY 1 ORDER BY 1`;
-  }
-  const rows = await query(sql);
-  return rows.map(plain);
-}
-
-module.exports = { listRuns, getRun, getStates };
+module.exports = { listRuns, getRun };

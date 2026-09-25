@@ -2,8 +2,8 @@
  * 뷰어 진입점 — datalake 캔들을 원하는 해상도로 보고, artifacts/ 의 실험 run 을 겹친다.
  * run 을 고르면 종목·해상도·기간이 meta 에서 정해진다 (run 이 조회 조건을 지배한다).
  *
- * kind=node_sets run (extreme_breakout): 봉별 상태는 버퍼가 바뀔 때마다 그 범위만 서버에서 받는다(refreshStates).
- * 결정 지점(침묵) 목록을 필터로 좁혀 n/p 로 옮겨 다니고, 커서 뒤 봉은 회색으로 미래를 표시한다.
+ * kind=node_sets run (extreme_breakout): 노드 집합(A~G 또는 전체)을 골라 보고, 그 집합의 버스트 시작 노드를 n/p 로 옮겨 다닌다.
+ * 국면 판정(검출기 리본·동의 배경·오라클) 은 2026-09-25 에 제거했다.
  */
 document.addEventListener('DOMContentLoaded', () => {
   const $ = (id) => document.getElementById(id);
@@ -18,9 +18,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 처음 열 때 올리는 run — 지금 진행 중인 작업이 기본이다 (없으면 캔들만)
   const DEFAULT_RUN = 'extreme_breakout/btcusdt_1m_nodes';
-  // 결정 지점으로 점프할 때의 화면: 커서를 왼쪽 20% 에 두고(뒤에 무슨 일이 있었는지 보는 게 목적) JUMP_BARS 봉만 보이게 확대
+  // 버스트 시작으로 점프할 때의 화면: 커서를 왼쪽 20% 에 두고(뒤에 무슨 일이 있었는지 보는 게 목적) JUMP_BARS 봉만 보이게 확대
   const CURSOR_FRAC = 0.2;
   const JUMP_BARS = 240;
+  // , / . 이동 폭 — 화면 마지막 시간 기준. 조합키 없으면 1봉, Shift 15분, Alt 60분
+  const STEP_MIN = { shift: 15, alt: 60 };
   const INTERVALS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
   const MINUTES = { '1m': 1, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440 };
   const DEFAULT_SPAN_DAYS = { '1m': 3, '5m': 14, '15m': 45, '30m': 90, '1h': 180, '4h': 365 * 2, '1d': 365 * 6 };
@@ -113,54 +115,27 @@ document.addEventListener('DOMContentLoaded', () => {
       (ms != null ? `<span class="kv"><b>${ms}</b>ms</span>` : '');
   }
 
-  // ── 1-2. node_sets: 봉별 상태 (버퍼 범위·해상도) ────────────────────────────
-  async function refreshStates() {
-    const run = window.viewer.run;
-    if (!run || !isNodeSets() || !chart.candles.length) return;
-    const gen = page.gen;
-    const c = chart.candles;
-    const step = c.length > 1 ? c[1].time - c[0].time : MINUTES[page.interval] * 60;
-    const q = new URLSearchParams({
-      start: new Date(c[0].time * 1000).toISOString(),
-      end: new Date((c[c.length - 1].time + step) * 1000).toISOString(),
-      interval: page.interval,
-    });
-    const t0 = performance.now();
-    const r = await fetch(`/api/runs/${run.strategy}/${run.run_id}/states?${q}`).then((x) => x.json());
-    if (!r.success) throw new Error(r.error);
-    if (gen !== page.gen) return;
-    chart.setStates(r.data);
-    page.statesMs = Math.round(performance.now() - t0);
-    showRunMeta();
-    showCursor();
-    placeRibbonLegend();
-  }
 
-  /** 리본 7줄 옆에 이름을 붙인다 (LWC 는 오버레이 스케일에 라벨을 못 단다) */
-  function placeRibbonLegend() {
-    const box = $('ribbonLegend');
-    if (!isNodeSets() || !chart.layers.ribbon) { box.hidden = true; return; }
-    const rows = chart.ribbonRows().filter((r) => !r.oracle || chart.layers.oracle);
-    box.hidden = false;
-    box.innerHTML = rows.map((r) =>
-      `<span style="top:${r.top}px;height:${r.height}px;color:rgb(${r.color})">${r.label}</span>`).join('');
-  }
-  window.addEventListener('resize', placeRibbonLegend);
-
-  // ── 1-3. node_sets: 이동 지점(버스트 시작 노드) 목록 · 커서 ────────────────
-  //   n / p 가 옮겨 다니는 곳 = 버스트의 첫 노드 (burst_first). 실시간에 아는 사건이다.
-  //   필터: 정의(B/G) · 방향 · 계층(B 만, ≤k) · 그 시점 검출기 동의 수(≥k)
-  const jumpFilter = { def: '', dir: '', tier: 4, agree: 0 };
+  // ── 1-2. node_sets: 이동 지점(버스트 시작 노드) 목록 · 커서 ────────────────
+  //   n / p 가 옮겨 다니는 곳 = 지금 고른 노드 집합의 버스트 첫 노드 (burst_first). 실시간에 아는 사건이다.
+  const jumpFilter = { dir: '' };
+  const BURST_GAP = 15 * 60;            // 버스트 = 같은 방향 & 간격 ≤ 15분 (fork6 common.bursts)
   function rebuildJumps() {
     const run = window.viewer.run;
     if (!run || !isNodeSets()) { window.viewer.jumps = []; return; }
     const f = jumpFilter;
-    window.viewer.jumps = [...new Set((run.markers || []).filter((m) => m.type === 'node' && m.burst_first === 1
-      && (f.def ? m.def === f.def : m.def !== 'E')
-      && (!f.dir || m.dir === Number(f.dir))
-      && (m.def !== 'B' || m.tier <= f.tier)
-      && (m.agree ?? -1) >= f.agree)
-      .map((m) => m.time))].sort((a, b) => a - b);
+    const nodes = (run.markers || []).filter((m) => m.type === 'node' && chart.inNodeSet(m)).sort((a, b) => a.time - b.time);
+    // A·C·D·F 는 B 행을 tier 로 걸러낸 것이라 내보낸 burst_first(=B 기준) 를 그대로 쓸 수 없다.
+    // 고른 집합의 노드 열에서 버스트 첫 노드를 다시 센다. 전체 보기는 정의가 섞이므로 내보낸 값을 쓴다.
+    const single = chart.nodeSet !== 'ALL';
+    const out = [];
+    let prev = null;
+    for (const m of nodes) {
+      const first = single ? (!prev || m.dir !== prev.dir || m.time - prev.time > BURST_GAP) : m.burst_first === 1;
+      if (first && (!f.dir || m.dir === Number(f.dir))) out.push(m.time);
+      prev = m;
+    }
+    window.viewer.jumps = [...new Set(out)].sort((a, b) => a - b);
     $('jumpCount').textContent = `${window.viewer.jumps.length.toLocaleString()}곳`;
   }
 
@@ -174,19 +149,23 @@ document.addEventListener('DOMContentLoaded', () => {
     await loadFresh('start', { start, cursor: time });
   }
 
-  function stepCursor(bars) {
+  /** , / . — 화면 마지막 시간을 기준으로 앞뒤로 민다 (커서와 무관).
+   *  minutes 를 주면 그만큼(현재 해상도의 봉 수로 환산), 없으면 1봉. 오른쪽 끝에 닿으면 이어 받는다 */
+  function stepView(dir, minutes) {
+    if (!chart.candles.length) return;
+    const bars = minutes ? Math.max(1, Math.round(minutes / MINUTES[page.interval])) : 1;
+    chart.shiftView(dir * bars);
+    showEdge();                       // frontier 는 즉시 바뀐다 (화면 범위는 다음 프레임)
+    // 이어 받기는 onVisibleRangeChange 가 맡는다. 여기서 직접 부르면
+    // 아직 적용되지 않은(다음 프레임에 반영되는) 범위를 읽어 한 페이지씩 튄다 (2026-09-25)
+    if (chart.frontier >= chart.candles.length - EDGE) loadNewer();
+  }
+
+  /** 화면 오른쪽 끝(여백 제외) 봉 시각을 상태줄에 */
+  function showEdge() {
     const c = chart.candles;
-    if (!c.length) return;
-    let i = chart.cursor != null ? chart.indexOf(chart.cursor) : -1;
-    if (i < 0) {                                          // 커서가 없으면 화면 오른쪽 끝 봉에서 시작
-      const r = chart.chart.timeScale().getVisibleLogicalRange();
-      i = Math.min(c.length - 1, Math.max(0, Math.round((r ? r.to : c.length) - 2)));
-    }
-    const j = Math.min(c.length - 1, Math.max(0, i + bars));
-    chart.setCursor(c[j].time);
-    const r = chart.chart.timeScale().getVisibleLogicalRange();
-    if (r && (j > r.to - 3 || j < r.from + 3)) chart.centerOn(j, CURSOR_FRAC);
-    showCursor();
+    if (!isNodeSets() || !c.length || chart.frontier == null) { $('cursorLine').innerHTML = ''; return; }
+    $('cursorLine').innerHTML = `화면 끝 ${describeBar(c[chart.frontier].time)}`;
   }
 
   function nextJump(dir) {
@@ -201,28 +180,25 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const fmtT = (sec) => new Date(sec * 1000).toISOString().slice(0, 16).replace('T', ' ');
+  const SET_NAME = { A: 'A', B: 'B', C: 'C', D: 'D', E: 'E', F: 'F', G: 'G' };
   function describeBar(time) {
-    const s = chart.stateAt.get(time);
     const ms = chart.markersAt(time);
     const parts = [`<b>${fmtT(time)}</b>`];
     if (ms.length) {
       const nodes = ms.filter((m) => m.type === 'node').map((m) => (m.def === 'B' ? `${m.tier}${m.band ? 'ᵇ' : ''}` : m.def) + (m.dir > 0 ? '↑' : '↓') + (m.burst_first ? '·시작' : ''));
       if (nodes.length) parts.push(`노드 <b>${nodes.join(' ')}</b>`);
-    }
-    if (s) {
-      const on = ChartManager.RIBBON.filter((r) => !r.oracle && s[r.key] != null && s[r.key] >= 0.5).map((r) => r.label);
-      const known = ChartManager.RIBBON.some((r) => !r.oracle && s[r.key] != null && s[r.key] >= 0);
-      parts.push(known ? `동의 <b>${s.agree == null ? '—' : Number(s.agree).toFixed(page.interval === '1m' ? 0 : 1)}/5</b>${on.length ? ' ' + on.join(' ') : ''}` : '마스크 없음');
-      if (chart.layers.oracle && s.core != null && s.core >= 0) parts.push(`core <b>${s.core >= 0.5 ? '안' : '밖'}</b>`);
+      const ext = ms.filter((m) => m.type === 'extreme').map((m) => `${m.def} ${m.label === 'mfe' ? '순방향' : '역방향'} 극점 ${m.pct > 0 ? '+' : ''}${Number(m.pct).toFixed(2)}%`);
+      if (ext.length) parts.push(`<b>${ext.join(' · ')}</b>`);
     }
     return parts.join(' · ');
   }
   function showCursor() {
-    $('cursorLine').innerHTML = chart.cursor != null ? `커서 ${describeBar(chart.cursor)}` : '';
+    $('hoverLine').innerHTML = chart.cursor != null ? `커서 ${describeBar(chart.cursor)}` : '';
   }
   chart.onCrosshair((time) => {
     if (!isNodeSets()) return;
-    $('hoverLine').innerHTML = time != null && chart.stateAt.size ? describeBar(time) : '';
+    if (time != null) $('hoverLine').innerHTML = describeBar(time);
+    else showCursor();
   });
 
   // ── 1-1. 실험 run — artifacts/{strategy}/{run_id} ─────────────────────────
@@ -241,7 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const head = `<span class="kv"><b>${run.run_id}</b> ${run.meta.symbol} ${TF_NAME[run.meta.tf_min] || run.meta.tf_min + 'm'}` +
         ` · ${run.meta.period?.train_start?.slice(0, 10)}~${run.meta.period?.train_end?.slice(0, 10)}</span>`;
     $('runMeta').innerHTML = isNodeSets()
-      ? head + `<span class="kv">버퍼 내 마커 <b>${s.markers}</b> · 상태 봉 <b>${s.states}</b>${page.statesMs != null ? ` (${page.statesMs}ms)` : ''}</span>`
+      ? head + `<span class="kv">${chart.nodeSet === 'ALL' ? '전체' : chart.nodeSet} · 버퍼 내 마커 <b>${s.markers}</b></span>`
       : head + `<span class="kv">버퍼 내 마커 <b>${s.markers}</b> · 국면 봉 <b>${s.regime}</b></span>`;
   }
 
@@ -250,7 +226,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!key) {
       window.viewer.run = null;
       document.body.classList.remove('node-sets');
-      placeRibbonLegend();
       chart.setOverlay(null);
       $('equityContainer').hidden = true;
       showRunMeta();
@@ -312,7 +287,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (opts.cursor != null) showCursor();
       showMeta(r.meta, Math.round(performance.now() - t0));
       say(r.candles.length ? '' : '해당 구간에 데이터가 없습니다', !r.candles.length);
-      await refreshStates();
     } catch (err) {
       say(`오류: ${err.message}`, true);
     } finally {
@@ -334,7 +308,6 @@ document.addEventListener('DOMContentLoaded', () => {
       page.hasOlder = r.meta.has_more && added > 0;
       if (dropped) page.hasNewer = true;
       showMeta(r.meta, null);
-      await refreshStates();
     } catch (err) {
       say(`오류: ${err.message}`, true);
     } finally {
@@ -356,7 +329,6 @@ document.addEventListener('DOMContentLoaded', () => {
       page.hasNewer = r.meta.has_more && added > 0;
       if (dropped) page.hasOlder = true;
       showMeta(r.meta, null);
-      await refreshStates();
     } catch (err) {
       say(`오류: ${err.message}`, true);
     } finally {
@@ -374,15 +346,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!range) return;
     if (range.from < EDGE) loadOlder();
     else if (range.to > chart.candles.length - EDGE) loadNewer();
+    if (isNodeSets()) showEdge();
   });
 
   // ── 2-1. 키보드 ────────────────────────────────────────────────────────────
   //   ← →              보이는 폭의 10% 이동
   //   Ctrl + ← →        한 화면(보이는 폭) 이동
   //   Ctrl+Shift + ← →  요청 범위의 처음 / 끝
-  //   node_sets:  n / p  다음 / 이전 버스트 시작    , / .  커서 1봉 (Shift 10봉)      Esc 커서 해제
-  //               o 오라클   c 채널   r 리본   a 동의 배경   (레이어 칩과 같다)
-  const LAYER_KEYS = { o: 'oracle', c: 'channel', r: 'ribbon', a: 'agree' };
+  //   node_sets:  n / p  다음 / 이전 버스트 시작
+  //               , / .  화면을 1봉 뒤/앞으로   Shift 15분   Alt 60분      Esc 커서 해제
+  //               c 채널   x 극점   m 노드 마커   (레이어 칩과 같다)
+  const LAYER_KEYS = { c: 'channel', x: 'extremes', m: 'markers' };
   const help = $('helpPanel');
   const toggleHelp = (on) => { help.hidden = on == null ? !help.hidden : !on; };
   $('helpBtn').addEventListener('click', () => toggleHelp());
@@ -392,11 +366,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     if (!e.ctrlKey && !e.altKey && !e.metaKey && (e.key === 'h' || e.key === 'H' || e.key === '?')) { e.preventDefault(); return toggleHelp(); }
     if (e.key === 'Escape' && !help.hidden) return toggleHelp(false);
-    if (isNodeSets() && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (isNodeSets() && !e.ctrlKey && !e.metaKey) {
       const k = e.key.toLowerCase();
       if (k === 'n' || k === 'p') { e.preventDefault(); return nextJump(k === 'n' ? 1 : -1); }
-      if (e.key === '.' || e.key === '>') { e.preventDefault(); return page.loading || stepCursor(e.shiftKey ? 10 : 1); }
-      if (e.key === ',' || e.key === '<') { e.preventDefault(); return page.loading || stepCursor(e.shiftKey ? -10 : -1); }
+      if (e.key === '.' || e.key === '>' || e.key === ',' || e.key === '<') {
+        e.preventDefault();
+        if (page.loading) return;
+        const dir = (e.key === '.' || e.key === '>') ? 1 : -1;
+        const min = e.shiftKey ? STEP_MIN.shift : (e.altKey ? STEP_MIN.alt : 0);
+        return stepView(dir, min);
+      }
       if (e.key === 'Escape') { chart.setCursor(null); showCursor(); return; }
       if (k in LAYER_KEYS && !e.shiftKey) { e.preventDefault(); return toggleChip(LAYER_KEYS[k]); }
     }
@@ -435,8 +414,6 @@ document.addEventListener('DOMContentLoaded', () => {
     chip.classList.toggle('off', !on);
     chart.setLayer(chip.dataset.layer, on);
     if (chip.dataset.layer === 'equity') $('equityContainer').hidden = !on || !window.viewer.run?.equity?.length;
-    if (chip.dataset.layer === 'oracle') showCursor();
-    if (chip.dataset.layer === 'oracle' || chip.dataset.layer === 'ribbon') placeRibbonLegend();
     showRunMeta();
   }
   function toggleChip(layer) {
@@ -450,9 +427,13 @@ document.addEventListener('DOMContentLoaded', () => {
     chip.addEventListener('click', () => setChip(chip, !chip.classList.contains('on')));
   });
   // 결정 지점 필터
-  for (const [id, key] of [['jfDef', 'def'], ['jfDir', 'dir'], ['jfTier', 'tier'], ['jfAgree', 'agree']]) {
-    $(id).addEventListener('change', (e) => { jumpFilter[key] = (key === 'agree' || key === 'tier') ? Number(e.target.value) : e.target.value; rebuildJumps(); });
-  }
+  $('nodeSet').addEventListener('change', (e) => {
+    chart.setNodeSet(e.target.value);
+    rebuildJumps();
+    showRunMeta();
+    e.target.blur();
+  });
+  $('jfDir').addEventListener('change', (e) => { jumpFilter.dir = e.target.value; rebuildJumps(); e.target.blur(); });
   $('prevJump').addEventListener('click', () => nextJump(-1));
   $('nextJump').addEventListener('click', () => nextJump(1));
   $('utcToggle').addEventListener('change', (e) => chart.setUtc(e.target.checked));
@@ -465,14 +446,10 @@ document.addEventListener('DOMContentLoaded', () => {
       await loadRuns();
       refreshIntervals(symbolSelect.value);
       await resetRange(symbolSelect.value);
+      // 새로 고침하면 언제나 데이터 처음(요청 범위의 시작)에서 시작한다
       if (runs.some((r) => `${r.strategy}/${r.run_id}` === DEFAULT_RUN)) {
         runSelect.value = DEFAULT_RUN;
         await selectRun(DEFAULT_RUN);
-        // 검출기 마스크가 있는 구간(2021-07~)의 첫 버스트 시작에서 시작 — Train 첫날은 리본이 비어 있어 헷갈린다
-        if (isNodeSets()) {
-          const first = window.viewer.jumps.find((t) => t >= Date.UTC(2021, 6, 1) / 1000);
-          if (first) await gotoTime(first);
-        }
       } else await load();
     } catch (err) {
       statusBadge.textContent = '연결 실패';

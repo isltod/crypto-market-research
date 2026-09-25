@@ -68,7 +68,8 @@ async function main() {
 
 /**
  * kind=node_sets (architecture §7-6): 노드는 1m 사건이므로 (1) 모든 노드 시각이 1m 봉으로 존재하고
- * (2) 계층이 meta 의 중첩 규칙(D⊂A⊂C⊂B → 1~4)에 맞게 1~4 만 있으며 (3) states 조회가 버퍼 범위·해상도로 캔들 시각과 일치하는지 본다.
+ * (2) 계층이 meta 의 중첩 규칙(D⊂A⊂C⊂B → 1~4)에 맞게 1~4 만 있는지 본다.
+ * (states 조회 검증은 국면 판정 제거와 함께 2026-09-25 에 뺐다)
  */
 async function checkNodeSets(run) {
   const { meta, markers, strategy, run_id: runId } = run;
@@ -90,16 +91,7 @@ async function checkNodeSets(run) {
   const badTier = nodes.filter((m) => (m.def === 'B') !== (m.tier >= 1 && m.tier <= 4)).length;
   const tiers = [1, 2, 3, 4].map((t) => nodes.filter((m) => m.tier === t).length);
   console.log(`B 계층  1~4 = ${tiers.join(' / ')} (B 노드 ${nodes.filter((m) => m.def === 'B').length}) · 규칙 위반 ${badTier}  →  ${badTier === 0 ? 'PASS' : 'FAIL'}`);
-  // C. states — 어느 하루를 1m·1h 로 받아 캔들 시각과 맞는지
-  const day = '2022-03-01';
-  const k1 = await datalake.getKlines({ symbol: meta.symbol, interval: '1m', start: day, end: '2022-03-02', limit: 2000, dir: 'forward' });
-  const s1 = await artifacts.getStates(strategy, runId, { start: day, end: '2022-03-02', interval: '1m' });
-  const k2 = await datalake.getKlines({ symbol: meta.symbol, interval: '1h', start: day, end: '2022-03-02', limit: 2000, dir: 'forward' });
-  const s2 = await artifacts.getStates(strategy, runId, { start: day, end: '2022-03-02', interval: '1h' });
-  const same = (k, s) => k.candles.length === s.length && k.candles.every((c, i) => c.time === s[i].time);
-  const okC = same(k1, s1) && same(k2, s2);
-  console.log(`C states  ${day} 1m ${s1.length}/${k1.candles.length} · 1h ${s2.length}/${k2.candles.length} 시각 일치  →  ${okC ? 'PASS' : 'FAIL'}`);
-  process.exit(missing === 0 && badTier === 0 && okC ? 0 : 1);
+  process.exit(missing === 0 && badTier === 0 ? 0 : 1);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

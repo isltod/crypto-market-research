@@ -53,6 +53,8 @@
 
 # 뷰어. http://localhost:3000
 cd viewer && npm install && npm start
+#   또는 더블 클릭 — viewer/start_viewer_ps.bat (PowerShell 판, 권장) · viewer/start_viewer.bat (cmd 판)
+#   둘 다 Node 확인 → npm ci → 빈 포트 찾기 → 브라우저 열기까지 한다
 
 # 실험 run 과 뷰어 리샘플의 정렬 검증 (진입·청산 봉 종가 == trades.csv)
 cd viewer && node tools/check_run.js ceiling btcusdt_5m_l100

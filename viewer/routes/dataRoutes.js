@@ -7,6 +7,5 @@ router.get('/symbols/:symbol/range', c.getRange);
 router.get('/klines', c.getKlines);
 router.get('/runs', c.listRuns);
 router.get('/runs/:strategy/:run_id', c.getRun);
-router.get('/runs/:strategy/:run_id/states', c.getStates);
 
 module.exports = router;

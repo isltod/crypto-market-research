@@ -48,14 +48,4 @@ module.exports = {
       return res.json({ success: true, data: r });
     } catch (err) { return fail(res, err, 500); }
   },
-
-  /** GET /api/runs/:strategy/:run_id/states?start=&end=&interval=1m — 봉별 상태(states.parquet), 버퍼 범위·해상도로 */
-  async getStates(req, res) {
-    const { start, end, interval } = req.query;
-    try {
-      const rows = await artifacts.getStates(req.params.strategy, req.params.run_id, { start, end, interval });
-      if (!rows) return fail(res, new Error('이 run 에는 states.parquet 이 없다'), 404);
-      return res.json({ success: true, data: rows, meta: { interval: interval || '1m', count: rows.length } });
-    } catch (err) { return fail(res, err, 500); }
-  },
 };
