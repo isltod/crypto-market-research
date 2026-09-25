@@ -12,13 +12,16 @@
  *   라이브러리의 암묵 스냅에 맡기지 않는다.
  *
  * kind=node_sets (extreme_breakout, 2026-09-21) — 거래가 아니라 사건·상태를 겹친다.
- *   계층 마커  markers.csv type=node   글자만(도형 없음). B 노드는 숫자 1~4(D⊂A⊂C⊂B, 1 이 가장 드묾), G 는 'G', E 는 'E'.
- *                                      롱은 봉 아래 녹색, 숏은 봉 위 적색, 밴드 자격은 색 농도. 1m 뷰는 노드마다, 그 위는 봉당 하나(최소 계층 + 개수).
- *   리본       states.parquet          검출기 5 + 오라클 2 를 선 7줄로 (캔들 아래, 거래량 위). on 봉만 점 → on 블록이 선분. on 비율 = 알파.
- *   동의 배경  states.parquet agree    실시간 5종 중 on 개수를 회색 배경 알파로. 오라클이 켜지면 core 밖 = 주황.
+ *   계층 마커  markers.csv type=node   글자만(도형 없음). B 노드는 숫자 1~4 = 동의한 정의 수(4 = D·A·C·B 넷 다, 가장 드물고 강함), G 는 'G', E 는 'E'.
+ *                                      롱은 봉 아래 하늘색, 숏은 봉 위 노란색, 밴드 자격은 색 농도. 1m 뷰는 노드마다, 그 위는 봉당 하나(최대 계층 + 개수).
+ *   극점       markers.csv type=extreme 세그먼트(첫 노드 → 반대 신호 봉)의 순방향 극점 '+1.2'(흰색) / 역방향 극점 '−0.4'(회색), 진입 대비 %. G 는 'G' 접두.
  *   채널       channel.csv             화면 오른쪽 끝 봉 시각의 시간 블록 파라미터로 직전 24h 위에 고·저 OLS 회귀선(실선) 과 ±σ 밴드(점선).
- *                                      스크롤하면 따라 갱신된다 — "지금 보이는 마지막 봉에서 채널이 어떻게 보였나".
- *   커서       setCursor               결정 지점·키보드로 옮기는 기준 시각. 흰 줄로 표시.
+ *   커서       setCursor               n/p 점프가 놓는 기준 시각. 흰 줄로 표시.
+ *
+ * 노드 집합 선택 (setNodeSet, 2026-09-25): 'ALL' 이면 B 계층 숫자 1~4 + G + E 를 한 번에.
+ *   A~G 하나를 고르면 그 정의만 ▲▼ 기호로. D⊂A⊂C⊂B 중첩이라 A·C·D·F 는 B 행의 tier·band 로 갈라낸다.
+ *
+ * 국면 판정(검출기 리본·동의 배경·오라클) 은 2026-09-25 에 제거했다.
  */
 class ChartManager {
   constructor(containerId, equityContainerId) {
@@ -35,32 +38,33 @@ class ChartManager {
     this._muted = false;
     this.utc = true;                       // 표시 시간대. artifacts·datalake 는 UTC 다
     this.overlay = null;                   // { tfMin, markers, trades, equity } 또는 { kind:'node_sets', ... }
-    this.layers = { markers: true, regime: true, equity: true,
-                    tiers: true, g: true, e: false, ribbon: true, agree: true, oracle: false, channel: true };
-    this.states = [];                      // node_sets: 버퍼 범위의 봉별 상태 (서버가 해상도로 접은 것)
-    this.stateAt = new Map();              // time → 상태 행
+    this.layers = { markers: true, regime: true, equity: true, extremes: true, channel: true };
+    this.nodeSet = 'ALL';                  // 'ALL' 또는 'A'~'G'
+    this.frontier = null;                  // 그려 둘 마지막 봉의 버퍼 인덱스. 그 뒤는 비워 여백을 만든다 (null = 전부)
     this.cursor = null;                    // node_sets: 기준 시각 (epoch 초, 봉 시가)
-    this.ribbonSeries = {};                // name → 히스토그램
-    this.channelSeries = [];               // [상1, 하1, 상2, 하2]
+    this.channelSeries = [];               // [상0, 하0, 상1, 하1]
     this._crosshairCb = null;
     this.initChart();
   }
 
-  // node_sets 상수
-  static get RIBBON() {
-    return [
-      { key: 'vr', label: 'vr', color: '56,189,248' }, { key: 'mom', label: 'mom', color: '167,139,250' },
-      { key: 'ppnl', label: 'ppnl', color: '244,114,182' }, { key: 'gbm_core', label: 'gbm·c', color: '251,146,60' },
-      { key: 'gbm_cusum', label: 'gbm·cs', color: '251,191,36' },
-      { key: 'core', label: 'core', color: '74,222,128', oracle: true }, { key: 'cusum', label: 'cusum', color: '134,239,172', oracle: true },
-    ];
+  // node_sets 상수 — B 행의 tier(동의한 정의 수)·band 로 A·C·D·F 를 갈라낸다 (D⊂A⊂C⊂B 실측 100% 중첩)
+  static get NODE_SETS() {
+    return {
+      ALL: { label: '전체' },
+      A: { label: 'A 1.0%/3.0x/ER.50', tier: 3 },
+      B: { label: 'B 0.5%/2.0x/ER.40', tier: 1 },
+      C: { label: 'C 0.7%/2.5x/ER.45', tier: 2 },
+      D: { label: 'D 1.4%/3.7x/ER.60', tier: 4 },
+      E: { label: 'E 밴드 2 전이', def: 'E' },
+      F: { label: 'F = C ∧ 밴드', tier: 2, band: true },
+      G: { label: 'G 1m 폭발 ∧ 밴드', def: 'G' },
+    };
   }
-  static get AGREE_ALPHA() { return [0, 0.11, 0.21, 0.31, 0.42, 0.53]; }   // 동의 수 0~5 → 배경 회색 알파
-  static get RIBBON_TOP() { return 0.70; }   // 리본 영역: 차트 높이의 [0.70, 0.83) — 캔들은 그 위(node_sets 에서 여백 조정), 거래량은 그 아래
-  static get RIBBON_BOTTOM() { return 0.83; }
-  // 캔들 가격축 여백. node_sets 는 리본과 겹치지 않게 캔들을 위 68% 에 가둔다
-  static get CANDLE_MARGINS() { return { default: { top: 0.2, bottom: 0.1 }, node_sets: { top: 0.04, bottom: 0.33 } }; }
-  static get VOLUME_TOP() { return { default: 0.8, node_sets: 0.85 }; }
+  /** 화면 오른쪽에 비워 두는 폭 (보이는 봉 수의 비율). 마지막 봉이 가격축에 붙지 않게 한다 */
+  static get RIGHT_MARGIN() { return 0.05; }
+  // 캔들 가격축 여백 (리본을 없앴으므로 node_sets 도 기본과 같다)
+  static get CANDLE_MARGINS() { return { default: { top: 0.15, bottom: 0.12 }, node_sets: { top: 0.1, bottom: 0.18 } }; }
+  static get VOLUME_TOP() { return { default: 0.8, node_sets: 0.84 }; }
 
   /** 시각 포맷 — utc 플래그에 따라 UTC / 로컬 */
   _fmt(timestamp, withDate = true) {
@@ -121,6 +125,8 @@ class ChartManager {
         borderColor: '#2b3648',
         timeVisible: true,
         secondsVisible: false,
+        // 마지막 봉과 가격축 사이를 비워 둔다 (보이는 폭의 RIGHT_MARGIN). 봉 수 단위라 확대에 따라 _syncRightOffset 이 다시 맞춘다
+        rightOffset: 12,
         tickMarkFormatter: (time) => this._fmt(time, false),
       },
     });
@@ -160,19 +166,6 @@ class ChartManager {
       },
     });
 
-    // 3. node_sets 리본 — 검출기마다 전용 스케일에 값 1 의 **선**. on 인 봉만 점이 있고 off 는 공백이라 on 블록이 선분으로 보인다.
-    //    (처음엔 히스토그램이었는데 캔들과 겹쳐 모양이 비슷해 읽기 어려웠다 — 2026-09-21)
-    const rows = ChartManager.RIBBON;
-    const h = (ChartManager.RIBBON_BOTTOM - ChartManager.RIBBON_TOP) / rows.length;
-    rows.forEach((r, i) => {
-      const top = ChartManager.RIBBON_TOP + i * h;
-      const sr = this.chart.addLineSeries({
-        priceScaleId: `rb_${r.key}`, color: `rgb(${r.color})`, lineWidth: 3, lastValueVisible: false, priceLineVisible: false,
-        crosshairMarkerVisible: false, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 2 } }),
-      });
-      this.chart.priceScale(`rb_${r.key}`).applyOptions({ visible: false, scaleMargins: { top, bottom: 1 - top - h } });
-      this.ribbonSeries[r.key] = sr;
-    });
     // 3-1. 채널 — 고점·저점 회귀선(k=0) 실선, 밴드 자격선(k=1 = 회귀선 ± σ) 가는 점선. 순서: 상0, 하0, 상1, 하1
     for (const [color, style] of [['#e2e8f0', 0], ['#e2e8f0', 0], ['#64748b', 2], ['#64748b', 2]]) {
       this.channelSeries.push(this.chart.addLineSeries({
@@ -220,6 +213,7 @@ class ChartManager {
     const resize = () => {
       if (this.chart && this.container) {
         this.chart.applyOptions({ width: this.container.clientWidth, height: this.container.clientHeight });
+        this._syncRightOffset();
       }
       if (this.equityChart && this.equityContainer) {
         this.equityChart.applyOptions({ width: this.equityContainer.clientWidth, height: this.equityContainer.clientHeight });
@@ -234,6 +228,7 @@ class ChartManager {
 
   /** 논리 범위를 두 차트에 함께 적용 (_muted 중에는 동기화 콜백이 막혀 있으므로 직접 맞춘다) */
   _setLogicalRange(r) {
+    this._syncRightOffset();
     this.chart.timeScale().setVisibleLogicalRange(r);
     if (this._equityLive()) this.equityChart.timeScale().setVisibleLogicalRange(r);
   }
@@ -277,14 +272,22 @@ class ChartManager {
   setCandles(candles, { showLast = 500, view = 'end', index = 0, frac = 0.7 } = {}) {
     if (!this.chart || !Array.isArray(candles)) return;
     this.candles = [...candles].sort((a, b) => a.time - b.time);
+    const n0 = this.candles.length;
+    const pad0 = this.rightPad(showLast);
+    // 처음 그릴 때의 frontier: 'start' 면 첫 화면 오른쪽 끝, 'index' 면 그 봉 뒤로 한 화면, 'end' 면 마지막 봉
+    this.frontier = view === 'index' ? Math.min(n0 - 1, index + Math.round(showLast * (1 - frac)) - pad0)
+      : view === 'start' ? Math.min(n0 - 1, showLast - pad0)
+        : n0 - 1;
     this._push();
     const n = this.candles.length;
     // setData 는 뷰 리셋을 다음 프레임에 적용한다. 그 뒤에 우리 범위를 적용해야 덮어써지지 않는다.
     requestAnimationFrame(() => {
+      const pad = this.rightPad(showLast);
+      const f = this.frontier == null ? n - 1 : this.frontier;
       if (view === 'index') this._setLogicalRange({ from: index - showLast * frac, to: index + showLast * (1 - frac) });
       else if (n <= showLast) { this.chart.timeScale().fitContent(); if (this.equityChart) this.equityChart.timeScale().fitContent(); }
-      else if (view === 'start') this._setLogicalRange({ from: -2, to: showLast });
-      else this._setLogicalRange({ from: n - showLast, to: n + 2 });
+      else if (view === 'start') this._setLogicalRange({ from: f + pad - showLast, to: f + pad });
+      else this._setLogicalRange({ from: f + pad - showLast, to: f + pad });
     });
   }
 
@@ -295,7 +298,9 @@ class ChartManager {
    */
   _push() {
     this._muted = true;
-    const { candleData, volumeData } = this._toSeries(this.candles);
+    // frontier 까지만 그린다. 그 뒤를 비워야 마지막 봉과 가격축 사이에 여백이 생긴다
+    const drawn = this.frontier == null ? this.candles : this.candles.slice(0, this.frontier + 1);
+    const { candleData, volumeData } = this._toSeries(drawn);
     this.candlestickSeries.setData(candleData);
     this.volumeSeries.setData(volumeData);
     this._applyOverlay();
@@ -328,6 +333,7 @@ class ChartManager {
       this.overlay = {
         kind: 'node_sets', tfMin: 1,
         nodes: all.filter((m) => m.type === 'node').sort((a, b) => a.time - b.time),   // type=decision 행은 쓰지 않는다 (2026-09-21 제거)
+        extremes: all.filter((m) => m.type === 'extreme').sort((a, b) => a.time - b.time),
         channel: new Map((overlay.channel || []).map((r) => [r.time, r])),
         trades: [], equity: [], markers: [],
       };
@@ -356,11 +362,20 @@ class ChartManager {
     if (r) this._setLogicalRange(r);
   }
 
-  /** node_sets: 버퍼 범위의 봉별 상태를 올린다 (서버가 해상도로 접은 것). 캔들과 같은 time_bucket 이라 봉 시각이 같다 */
-  setStates(rows) {
-    this.states = rows || [];
-    this.stateAt = new Map(this.states.map((r) => [r.time, r]));
+  /** 화면에 보일 노드 집합. 'ALL' 또는 'A'~'G' */
+  setNodeSet(name) {
+    this.nodeSet = ChartManager.NODE_SETS[name] ? name : 'ALL';
     this._keepView(() => this._applyOverlay());
+  }
+
+  /** 마커 행이 지금 고른 집합에 드는가. B 행은 tier·band 로 A·C·D·F 를 갈라낸다 */
+  inNodeSet(m) {
+    const set = this.nodeSet;
+    if (set === 'ALL') return m.def !== 'E';        // 전체 보기에서는 E 를 뺀다 (부적합 판정)
+    const spec = ChartManager.NODE_SETS[set];
+    if (spec.def) return m.def === spec.def;
+    if (m.def !== 'B') return false;
+    return m.tier >= spec.tier && (!spec.band || m.band === 1);
   }
 
   /** node_sets: 기준 시각. 결정 지점 점프·키보드 걸음이 옮긴다. null 이면 없음 */
@@ -383,6 +398,8 @@ class ChartManager {
   /** 논리 인덱스 i 가 화면의 frac 위치(0=왼쪽, 1=오른쪽)에 오도록 이동. width 를 주면 그 봉 수로 확대, 없으면 폭 유지 */
   centerOn(i, frac = 0.7, width = null) {
     const w = width || this.visibleBars();
+    const pad = this.rightPad(w);
+    this.setFrontier(i + Math.round(w * (1 - frac)) - pad);      // 커서 뒤로 한 화면만큼 그려 둔다
     this._setLogicalRange({ from: i - w * frac, to: i + w * (1 - frac) });
   }
 
@@ -410,7 +427,7 @@ class ChartManager {
   /** 버퍼 범위의 마커·국면·자산곡선을 시리즈에 반영 */
   _applyOverlay() {
     const ov = this.overlay;
-    const c = this.candles;
+    const c = this.frontier == null ? this.candles : this.candles.slice(0, this.frontier + 1);
     this._stats = { markers: 0, regime: 0, equity: 0, states: 0 };
     if (!ov || !c.length) {
       this.candlestickSeries.setMarkers([]);
@@ -488,7 +505,6 @@ class ChartManager {
   // ── node_sets ─────────────────────────────────────────────────────────────
 
   _clearNodeLayers() {
-    for (const sr of Object.values(this.ribbonSeries)) sr.setData([]);
     for (const sr of this.channelSeries) sr.setData([]);
     this._barIndexCache = null;
     this._channelHour = null;
@@ -500,93 +516,88 @@ class ChartManager {
    */
   _applyNodeSets() {
     const ov = this.overlay;
-    const c = this.candles;
+    const c = this.frontier == null ? this.candles : this.candles.slice(0, this.frontier + 1);
+    if (!c.length) return;
     const first = c[0].time;
     const step = c.length > 1 ? c[1].time - c[0].time : 60;
     const bufEnd = c[c.length - 1].time + step;
     const L = this.layers;
-    const oracle = L.oracle;
+    const set = this.nodeSet;
+    const single = set !== 'ALL';
     const aggregate = step > 60;
 
-    // 봉별로 모은다: time → { b:[], g:[], e:[] }
+    // 봉별로 모은다: time → { b:[], g:[], e:[], x:[] }
     const per = new Map();
-    const bucket = (t) => { let o = per.get(t); if (!o) { o = { b: [], g: [], e: [] }; per.set(t, o); } return o; };
+    const bucket = (t) => { let o = per.get(t); if (!o) { o = { b: [], g: [], e: [], x: [] }; per.set(t, o); } return o; };
     const inBuf = (m) => m.time + 59 >= first && m.time + 59 < bufEnd;
-    for (const m of ov.nodes) {
-      if (!inBuf(m)) continue;
-      if (m.def === 'B' && !L.tiers) continue;
-      if (m.def === 'G' && !L.g) continue;
-      if (m.def === 'E' && !L.e) continue;
-      const i = this._barIndexForFill(m.time, 1);
-      if (i < 0) continue;
-      const o = bucket(c[i].time);
-      (m.def === 'B' ? o.b : m.def === 'G' ? o.g : o.e).push(m);
+    if (L.markers) {
+      for (const m of ov.nodes) {
+        if (!inBuf(m)) continue;
+        if (single ? !this.inNodeSet(m) : m.def === 'E') continue;      // 전체 보기에서는 E 를 뺀다 (부적합 판정)
+        const i = this._barIndexForFill(m.time, 1);
+        if (i < 0) continue;
+        const o = bucket(c[i].time);
+        (m.def === 'B' ? o.b : m.def === 'G' ? o.g : o.e).push(m);
+      }
     }
-    this._barIndexCache = new Map([...per].map(([t, o]) => [t, [...o.b, ...o.g, ...o.e]]));
+    if (L.extremes) {
+      for (const m of ov.extremes) {
+        if (!inBuf(m)) continue;
+        // 극점은 정의마다 세그먼트가 다르다. 전체 보기는 B·G 만 (섞이면 읽을 수 없다)
+        if (single ? m.def !== set : (m.def !== 'B' && m.def !== 'G')) continue;
+        const i = this._barIndexForFill(m.time, 1);
+        if (i >= 0) bucket(c[i].time).x.push(m);
+      }
+    }
+    this._barIndexCache = new Map([...per].map(([t, o]) => [t, [...o.b, ...o.g, ...o.e, ...o.x]]));
 
-    // 도형 없이 글자만 (size 0 → 도형이 안 그려지고 글자만 남는다). 방향 = 위치(롱 아래 / 숏 위) 와 색, 밴드 자격 = 색 농도.
-    // 색은 캔들(녹/적)과 겹치지 않게 롱 = 하늘색, 숏 = 노란색 (2026-09-21)
+    // 글자만 (도형 size 0). 롱 = 봉 아래 하늘색, 숏 = 봉 위 노란색. 진한 색 = 방향쪽 밴드 z≥1
     const col = (dir, band) => (dir > 0 ? (band ? '#38bdf8' : 'rgba(56,189,248,0.5)') : (band ? '#facc15' : 'rgba(250,204,21,0.5)'));
     const lbl = (dir, color, txt) => ({ position: dir > 0 ? 'belowBar' : 'aboveBar', shape: 'circle', size: 0, color, text: txt });
+    const sym = (dir) => (dir > 0 ? '▲' : '▼');
     const markers = [];
     for (const [time, o] of per) {
-      if (o.b.length) {
-        if (!aggregate) {
-          for (const m of o.b) markers.push({ time, ...lbl(m.dir, col(m.dir, m.band), String(m.tier)) });
-        } else {
-          const best = o.b.reduce((a, m) => (m.tier < a.tier ? m : a), o.b[0]);       // 가장 드문 계층이 대표
-          const band = o.b.some((m) => m.band);
-          markers.push({ time, ...lbl(best.dir, col(best.dir, band), o.b.length > 1 ? `${best.tier}×${o.b.length}` : String(best.tier)) });
+      const nodes = [...o.b, ...o.g, ...o.e];
+      if (single && nodes.length) {
+        // 정의 하나만 볼 때는 숫자 대신 기호. 같은 봉에 여러 개면 개수만 덧붙인다
+        const m = nodes[0];
+        const band = nodes.some((x) => x.band === 1);
+        markers.push({ time, ...lbl(m.dir, col(m.dir, band), nodes.length > 1 ? `${sym(m.dir)}${nodes.length}` : sym(m.dir)) });
+      } else {
+        if (o.b.length) {
+          if (!aggregate) {
+            for (const m of o.b) markers.push({ time, ...lbl(m.dir, col(m.dir, m.band), String(m.tier)) });
+          } else {
+            const best = o.b.reduce((a, m) => (m.tier > a.tier ? m : a), o.b[0]);   // 동의 수가 가장 큰 것이 대표
+            const band = o.b.some((m) => m.band);
+            markers.push({ time, ...lbl(best.dir, col(best.dir, band), o.b.length > 1 ? `${best.tier}×${o.b.length}` : String(best.tier)) });
+          }
+        }
+        if (o.g.length) {
+          const m = o.g[0];
+          markers.push({ time, ...lbl(m.dir, col(m.dir, true), o.g.length > 1 ? `G×${o.g.length}` : 'G') });
         }
       }
-      if (o.g.length) {
-        const m = o.g[0];
-        markers.push({ time, ...lbl(m.dir, col(m.dir, true), o.g.length > 1 ? `G×${o.g.length}` : 'G') });   // G 도 롱 녹 / 숏 적 (글자로 구분)
-      }
-      if (o.e.length) {
-        const m = o.e[0];
-        markers.push({ time, ...lbl(m.dir, '#a78bfa', o.e.length > 1 ? `E×${o.e.length}` : 'E') });
+      for (const m of o.x) {
+        // 극점 — 고가 극점은 봉 위, 저가 극점은 봉 아래. 순방향(mfe) 흰색 / 역방향(mae) 회색. 글자 = 진입 대비 %
+        const isHigh = (m.dir > 0) === (m.label === 'mfe');
+        const txt = `${!single && m.def === 'G' ? 'G' : ''}${m.pct > 0 ? '+' : '−'}${Math.abs(Number(m.pct)).toFixed(2)}`;
+        markers.push({ time, position: isHigh ? 'aboveBar' : 'belowBar', shape: 'circle', size: 0,
+                       color: m.label === 'mfe' ? '#f8fafc' : '#94a3b8', text: txt });
       }
     }
     markers.sort((a, b) => a.time - b.time);
     this.candlestickSeries.setMarkers(markers);
     this._stats.markers = markers.length;
 
-    // 리본 + 동의 배경. 상태는 서버가 버퍼 해상도로 접었다: 1m 은 1/0/−1, 그 위는 on 비율(0~1)/null
-    const rib = {}; for (const r of ChartManager.RIBBON) rib[r.key] = [];
-    const bg = new Map();
-    let n = 0;
-    const cursorT = this.cursor;
-    for (const bar of c) {
-      const s = this.stateAt.get(bar.time);
-      if (L.ribbon) {
-        // 모든 봉에 값 1 의 점을 넣고 on(≥0.5) 이 아니면 **투명색**으로 그린다. LWC 선 시리즈는 공백(whitespace) 을 건너뛰어
-        // 앞뒤 점을 이어 버리므로 공백으로는 선이 안 끊긴다 (2026-09-21 실측). 투명 구간은 안 보이고 on 구간만 선분으로 남는다
-        for (const r of ChartManager.RIBBON) {
-          if (r.oracle && !oracle) continue;
-          const v = s ? s[r.key] : null;
-          const on = v != null && v >= 0.5;
-          rib[r.key].push({ time: bar.time, value: 1, color: on ? `rgba(${r.color},${(0.3 + 0.7 * Math.min(1, v)).toFixed(2)})` : 'rgba(0,0,0,0)' });
-        }
-      }
-      if (s) {
-        n++;
-        if (L.agree && s.agree != null && s.agree > 0) {
-          // 동의 수 = 회색 농도 (캔들·마커 색과 겹치지 않게). 단계 차이가 눈에 띄도록 알파 표를 쓴다 (선형 0.13→0.40 은 1·2·3 이 구분 안 됐다)
-          // 접힌 해상도의 소수 동의 수는 표 사이를 보간. 오라클이 켜져 있고 core 밖이면 주황
-          const k = Math.min(5, Math.max(0, s.agree)), lo = Math.floor(k), hi = Math.ceil(k);
-          const alpha = ChartManager.AGREE_ALPHA[lo] + (ChartManager.AGREE_ALPHA[hi] - ChartManager.AGREE_ALPHA[lo]) * (k - lo);
-          const outCore = oracle && s.core != null && s.core >= 0 && s.core < 0.5;
-          const hue = outCore ? '249,115,22' : '148,163,184';
-          bg.set(bar.time, { time: bar.time, value: 1, color: `rgba(${hue},${alpha.toFixed(2)})` });
-        }
-      }
-      if (cursorT != null && bar.time === cursorT) bg.set(bar.time, { time: bar.time, value: 1, color: 'rgba(255,255,255,0.28)' });
+    // 배경은 커서 한 칸만 (국면 배경은 2026-09-25 제거)
+    const bg = [];
+    if (this.cursor != null) {
+      const ci = this.indexOf(this.cursor);
+      if (ci >= 0) bg.push({ time: c[ci].time, value: 1, color: 'rgba(255,255,255,0.28)' });
     }
-    this.regimeSeries.setData([...bg.values()]);
-    for (const r of ChartManager.RIBBON) this.ribbonSeries[r.key].setData(rib[r.key]);
-    this._stats.regime = bg.size;
-    this._stats.states = n;
+    this.regimeSeries.setData(bg);
+    this._stats.regime = bg.length;
 
     this._channelHour = null;                                 // 버퍼가 바뀌었을 수 있으니 채널을 다시 그린다
     this._drawChannel();
@@ -596,10 +607,12 @@ class ChartManager {
   /** 채널 — 화면 오른쪽 끝 봉 시각의 시간 블록 파라미터. 선은 블록 시작 − 24h 부터 블록 끝까지.
    *  실선 = 고점·저점 OLS 회귀선 자체(k=0), 점선 = 회귀선 ± σ (k=1). 처음엔 k=1·k=2 만 그렸더니 뼈대가 없어 폭이 과장돼 보였다 (2026-09-21) */
   _drawChannel() {
-    const ov = this.overlay, c = this.candles;
+    const ov = this.overlay;
+    const c = this.frontier == null ? this.candles : this.candles.slice(0, this.frontier + 1);
     if (!ov || ov.kind !== 'node_sets' || !c.length || !this.layers.channel) { for (const sr of this.channelSeries) sr.setData([]); return; }
     const r = this.chart.timeScale().getVisibleLogicalRange();
-    const i = r ? Math.min(c.length - 1, Math.max(0, Math.floor(r.to))) : c.length - 1;
+    // 오른쪽 여백(빈 공간)은 빼고 실제로 보이는 마지막 봉을 기준으로 삼는다
+    const i = r ? Math.min(c.length - 1, Math.max(0, Math.floor(r.to) - this.rightPad(r.to - r.from))) : c.length - 1;
     const hour = Math.floor(c[i].time / 3600) * 3600;
     if (hour === this._channelHour) return;                   // 같은 시간 블록이면 그대로
     const p = ov.channel.get(hour);
@@ -619,15 +632,6 @@ class ChartManager {
     this.channelSeries.forEach((sr, i2) => sr.setData(lines[i2].length >= 2 ? lines[i2] : []));
   }
 
-  /** 리본 줄의 화면 y (px, 컨테이너 기준) — HTML 범례를 옆에 붙이기 위해 */
-  ribbonRows() {
-    if (!this.chart) return [];
-    const paneH = this.container.clientHeight - this.chart.timeScale().height();
-    const rows = ChartManager.RIBBON;
-    const h = (ChartManager.RIBBON_BOTTOM - ChartManager.RIBBON_TOP) / rows.length;
-    return rows.map((r, i) => ({ ...r, top: paneH * (ChartManager.RIBBON_TOP + i * h), height: paneH * h }));
-  }
-
   /**
    * 이전 구간을 앞에 붙이고, 버퍼가 max 를 넘으면 오른쪽(최신)을 버린다 — 창 방식.
    * 보고 있던 위치는 그대로다. setData 가 뷰를 초기화하므로 논리 범위를 추가된 봉 수만큼 밀어 복원한다.
@@ -644,6 +648,7 @@ class ChartManager {
     const dropped = Math.max(0, buf.length - max);
     if (dropped) buf = buf.slice(0, max);
     this.candles = buf;
+    if (this.frontier != null) this.frontier = Math.min(buf.length - 1, this.frontier + fresh.length);
     this._push();
     if (range) {
       const from = range.from + fresh.length;
@@ -668,6 +673,7 @@ class ChartManager {
     const dropped = Math.max(0, buf.length - max);
     if (dropped) buf = buf.slice(dropped);
     this.candles = buf;
+    if (this.frontier != null) this.frontier = Math.max(0, Math.min(buf.length - 1, this.frontier - dropped));
     this._push();
     if (range) {
       this._setLogicalRange({ from: range.from - dropped, to: range.to - dropped });
@@ -675,17 +681,55 @@ class ChartManager {
     return { added: fresh.length, dropped };
   }
 
-  /** 보이는 범위를 봉 단위로 이동. 음수면 왼쪽. 버퍼 끝을 넘어 빈 공간으로는 안 간다 —
-   *  이어 받는 동안 빈 곳으로 나가 있으면 도착한 봉이 그 자리를 채워 "앞으로 튄" 것처럼 보인다 (2026-09-21) */
+  /** 화면 오른쪽에 비워 둘 봉 수 (보이는 폭의 RIGHT_MARGIN).
+   *  LWC 는 **데이터가 있는 곳까지** 그리므로 rightOffset 만으로는 과거 구간에서 여백이 생기지 않는다 (실측 2026-09-25).
+   *  그래서 `frontier` 까지만 그리고 그 뒤를 rightOffset 으로 비운다 */
+  rightPad(width) {
+    const w = width || this.visibleBars();
+    return Math.max(2, Math.round(w * ChartManager.RIGHT_MARGIN));
+  }
+
+  /** 그려 둘 마지막 봉을 옮긴다. place=true 면 그 봉이 오른쪽 여백 바로 앞에 오도록 화면도 맞춘다 */
+  setFrontier(i, { place = false, width = null } = {}) {
+    const n = this.candles.length;
+    if (!n) return;
+    const next = Math.min(n - 1, Math.max(0, Math.round(i)));
+    const changed = next !== this.frontier;
+    this.frontier = next;
+    if (changed) this._push();
+    if (place) {
+      const w = width || this.visibleBars();
+      const pad = this.rightPad(w);
+      this._setLogicalRange({ from: next + pad - w, to: next + pad });
+    }
+  }
+
+  /** 마우스로 오른쪽 끝에 닿으면 그만큼 더 그려 준다 (뒤로 갈 때는 지우지 않는다 — 지우면 화면이 깜빡인다) */
+  _growFrontier() {
+    const r = this.chart && this.chart.timeScale().getVisibleLogicalRange();
+    if (!r || this._muted || this.frontier == null) return;
+    const want = Math.floor(r.to);
+    if (want > this.frontier) this.setFrontier(want);
+  }
+
+  /** 확대 배율이 바뀌면 여백 봉 수도 바뀐다. 보이는 폭의 5% 로 rightOffset 을 다시 맞춘다.
+   *  (여백을 만드는 것은 논리 범위가 아니라 rightOffset 이다 — 실측 2026-09-25: 18봉 → 오른쪽 5.2%) */
+  _syncRightOffset() {
+    if (!this.chart) return;
+    const ts = this.chart.timeScale();
+    const want = this.rightPad();
+    if (Math.abs((ts.options().rightOffset || 0) - want) >= 2) ts.applyOptions({ rightOffset: want });
+  }
+
+  /** 보이는 범위를 봉 단위로 이동. 음수면 왼쪽. 오른쪽은 마지막 봉 + 여백까지만 —
+   *  더 나가 있으면 이어 받은 봉이 그 자리를 채워 "앞으로 튄" 것처럼 보인다 (2026-09-21) */
   shiftView(bars) {
     const r = this.chart && this.chart.timeScale().getVisibleLogicalRange();
-    if (!r) return;
+    if (!r || this.frontier == null) return;
     const w = r.to - r.from;
     const n = this.candles.length;
-    let from = r.from + bars, to = r.to + bars;
-    if (to > n + 1) { to = n + 1; from = to - w; }
-    if (from < -2) { from = -2; to = from + w; }
-    this._setLogicalRange({ from, to });
+    const next = Math.min(n - 1, Math.max(0, this.frontier + bars));
+    this.setFrontier(next, { place: true, width: w });
   }
 
   /** 보이는 봉 수 */
@@ -699,8 +743,8 @@ class ChartManager {
     const n = this.candles.length;
     if (!n) return;
     const w = this.visibleBars();
-    if (edge === 'start') this._setLogicalRange({ from: -2, to: w });
-    else this._setLogicalRange({ from: n - w, to: n + 2 });
+    if (edge === 'start') { this.setFrontier(w - this.rightPad(w)); this._setLogicalRange({ from: -2, to: w }); }
+    else this.setFrontier(n - 1, { place: true, width: w });
   }
 
   /** 하위 호환 — 옛 호출자용 */
@@ -711,7 +755,13 @@ class ChartManager {
    * @param {(range:{from:number,to:number}) => void} cb
    */
   onVisibleRangeChange(cb) {
-    if (this.chart) this.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => { if (!this._muted) cb(r); });
+    if (this.chart) {
+      this.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
+        if (this._muted) return;
+        this._growFrontier();                 // 마우스로 오른쪽 끝에 닿으면 그만큼 더 그린다
+        cb(r);
+      });
+    }
   }
 
   /** 원시 마커 직접 지정 (디버깅용). 실험 run 은 setOverlay 를 쓴다 */

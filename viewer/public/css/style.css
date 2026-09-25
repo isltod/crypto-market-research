@@ -111,14 +111,6 @@ body.node-sets .bar-status { display: flex; }
 
 select.mini, button.mini { height: 22px; padding: 0 4px; font-size: 11px; min-width: 0; }
 button.mini { background: #1e293b; border-color: #334155; color: var(--text); padding: 0 8px; }
-
-/* 리본 범례 — 차트 왼쪽 위에 겹쳐 띠마다 이름 */
-#ribbonLegend { position: absolute; left: 4px; top: 0; z-index: 3; pointer-events: none; }
-#ribbonLegend span {
-  position: absolute; left: 0; display: flex; align-items: center;
-  font-size: 10px; line-height: 1; white-space: nowrap; opacity: .85;
-  text-shadow: 0 0 3px #000;
-}
 #equityContainer { flex: 0 0 22%; min-height: 120px; border-top: 1px solid var(--line); }
 
 /* 도움말 — 차트 왼쪽 위 버튼, 누르면 단축키 표가 겹쳐 뜬다 */
@@ -140,3 +132,5 @@ button.mini { background: #1e293b; border-color: #334155; color: var(--text); pa
 #helpPanel th { text-align: left; color: #93c5fd; padding: 6px 0 2px; font-weight: 600; }
 #helpPanel td { padding: 1px 10px 1px 0; vertical-align: top; }
 #helpPanel td:first-child { font-family: ui-monospace, Consolas, monospace; color: #e2e8f0; white-space: nowrap; }
+
+#nodeSet { height: 22px; font-size: 11px; padding: 0 4px; min-width: 150px; }
