@@ -35,7 +35,7 @@
 
 | 순서 | 작업 | 상태 |
 |---|---|---|
-| 1 | `tools/` → `platform/data/`, `research/REGISTRY.md` 뼈대 | 미착수 |
+| 1 | `tools/` → `platform/data/`, `research/REGISTRY.md` 뼈대 | **완료** (2026-10-05) |
 | 2 | `viewer/` 데이터 뷰어 | **완료** |
 | 3 | `research/rade/` 이관 + `artifacts/` 규약 | 미착수 |
 | 4 | `viewer/` 오버레이 레이어 | **완료** — ceiling run 으로 검증 (architecture §7-5) |
@@ -49,7 +49,7 @@
 
 ```bash
 # Python 도구 (원장·수집기). 루트 .venv 사용
-.venv/Scripts/python -X utf8 tools/coverage_ledger.py --probe
+.venv/Scripts/python -X utf8 platform/data/coverage_ledger.py --probe
 
 # 뷰어. http://localhost:3000
 cd viewer && npm install && npm start

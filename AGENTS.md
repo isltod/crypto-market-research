@@ -154,8 +154,9 @@ python platform/data/migrate_to_datalake.py --dry-run
 | `manifests/datalake_provenance.csv` | 파티션별 출처·충돌 건수 |
 | `manifests/archive_absent.csv` | 취득 불가 확인 구간 |
 
-> 원장·수집·이관 도구는 아직 `tools/` 에 있다. `platform/data/` 로 옮기는 것은 이관 1단계다.
-> `platform/data/` 에는 로더(`loader.py`)와 현물·무기한 감사(`audit_spot_um.py`)가 먼저 들어가 있다.
+`platform/data/` 에는 위 도구와 함께 로더(`loader.py`), 현물·무기한 감사(`audit_spot_um.py`)가 있다.
+'platform' 은 파이썬 표준 모듈 이름과 겹치므로 패키지로 import 하지 않는다 — 스크립트로 실행하거나 `sys.path` 에 `platform/data` 를 넣는다.
+`daily_qv` 는 1d klines 의 `quote_volume` 으로 대체됐다 (원장 `SUPERSEDED`). 새로 쓰지 않는다.
 
 ---
 

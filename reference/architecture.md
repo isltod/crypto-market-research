@@ -104,7 +104,7 @@ crypto_asset_auto_trader/
 ├── README.md         # 진입점 + 진행 상태
 │
 ├── platform/         # 여러 전략이 쓰는 도구. 거의 안 변함.
-│   ├── data/         #   원장·수집기·이관기 (현재 tools/)
+│   ├── data/         #   원장·수집기·이관기·klines 로더
 │   ├── backtest/     #   MTM 백테스터, 수수료·슬리피지 모델
 │   ├── guardrail/    #   data_guardrail, adversarial_validator
 │   ├── regime/       #   국면 판정 엔진 (HMM, 4H 관제탑) — 공용화 첫 대상
@@ -445,7 +445,7 @@ equity 를 **캔들 시각 격자에 계단식으로 펼쳐**(청산 체결 이�
 
 | 순서 | 작업 | 이유 | 상태 |
 |---|---|---|---|
-| 1 | `tools/` → `platform/data/`, `REGISTRY.md` 뼈대 | 이미 있는 것 자리 잡기 | 미착수 |
+| 1 | `tools/` → `platform/data/`, `REGISTRY.md` 뼈대 | 이미 있는 것 자리 잡기 | **완료** (2026-10-05) |
 | 2 | **`viewer/` 데이터 뷰어** — datalake 캔들, 레이어 슬롯 | 전략 구상에 지금 바로 필요. 이관과 무관 | **완료** (2026-09-12) |
 | 2.5 | **`research/ceiling/`** 완전 예지 그리드 — `research/` 3파일 규약 · `REGISTRY.md` · `artifacts/` 규약의 첫 사례 | 전략이 아닌 시장 통계라 이관과 무관하게 지금 시작 가능 | 설계 완료 (2026-09-12) |
 | 3 | `research/rade/` + `artifacts/` 규약 | 유일한 운용 중 전략. 3파일 규약 실전 검증 | 미착수 |

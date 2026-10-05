@@ -17,10 +17,10 @@
     funding : 월별 zip 만 존재                   -> 연별 파티션
 
 사용법:
-    python tools/fetch_archive.py --symbol BTCUSDT --kind klines --interval 1m \
+    python platform/data/fetch_archive.py --symbol BTCUSDT --kind klines --interval 1m \
                                   --start 2021-01-01 --end 2022-01-01
-    python tools/fetch_archive.py --symbol BTCUSDT --kind metrics --start 2021-01-01 --end 2022-01-01
-    python tools/fetch_archive.py ... --dry-run
+    python platform/data/fetch_archive.py --symbol BTCUSDT --kind metrics --start 2021-01-01 --end 2022-01-01
+    python platform/data/fetch_archive.py ... --dry-run
 """
 
 import argparse
