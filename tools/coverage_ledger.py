@@ -45,7 +45,7 @@ REPOS = {
 }
 OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "manifests")
 
-# 목표 구간 시작 — metrics 아카이브 하한과 3분할 Train 시작이 일치하는 날
+# 목표 구간 시작 — BTCUSDT 기준 모든 데이터 종류가 함께 존재하는 첫날 (metrics 아카이브 하한)
 TARGET_START = pd.Timestamp("2021-01-01")
 
 # 아카이브(data.binance.vision USDⓈ-M) 실측 하한. 2026-09-10 확인.
@@ -695,7 +695,7 @@ def write_summary(path, files, ledger, rollup):
     for k in ("klines", "metrics", "funding", "daily_qv"):
         L.append(f"| {k} | {'있음' if HAS_DAILY_FILES[k] else '**없음(월별 전용)**'} | "
                  f"{fmt(as_of(k))} | {fmt(ARCHIVE_FLOOR[k])} |")
-    L += [f"\n목표 구간 시작: **{fmt(TARGET_START)}** — metrics 아카이브 하한이자 3분할 Train 시작일\n",
+    L += [f"\n목표 구간 시작: **{fmt(TARGET_START)}** — BTCUSDT 기준 metrics 아카이브 하한 (3분할 경계는 AGENTS.md §9)\n",
           f"## 2. 채워야 할 구멍 — 합계 약 {total/1000:.2f} GB\n",
           "| 종류 | 해상도 | 종목 | 결손 모양 | 예상 수집량 |", "|---|---|---|---|---|"]
     for r in need[:24]:
