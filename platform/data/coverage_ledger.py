@@ -20,8 +20,8 @@ IMPOSSIBLE 을 찍어 재조사 낭비를 막는다.
 원본은 읽기만 한다. 어떤 파일도 수정/삭제하지 않는다.
 
 사용법:
-    python tools/coverage_ledger.py
-    python tools/coverage_ledger.py --quick     # pkl/parquet 대량 디렉터리는 표본만
+    python platform/data/coverage_ledger.py
+    python platform/data/coverage_ledger.py --quick     # pkl/parquet 대량 디렉터리는 표본만
 """
 
 import argparse
@@ -43,7 +43,7 @@ REPOS = {
     "cabt_drl": r"E:\Devs\cabt_drl",
     "ete": r"E:\Devs\extreme_trading_experiments",
 }
-OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "manifests")
+OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "manifests")
 
 # 목표 구간 시작 — BTCUSDT 기준 모든 데이터 종류가 함께 존재하는 첫날 (metrics 아카이브 하한)
 TARGET_START = pd.Timestamp("2021-01-01")
@@ -309,7 +309,7 @@ ABSENT_CSV = os.path.join(OUT_DIR, "archive_absent.csv")
 
 
 def load_absent():
-    """아카이브에 실제로 없다고 확인된 구간 (tools/fetch_archive.py --verify-absent).
+    """아카이브에 실제로 없다고 확인된 구간 (platform/data/fetch_archive.py --verify-absent).
 
     이걸 결손으로 계속 보고하면 이후 모든 에이전트가 같은 구간을 영원히 다시 긁는다.
     """
@@ -429,7 +429,7 @@ def probe_2021(pairs, workers=16):
     return out
 
 
-LAKE_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "datalake")
+LAKE_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "datalake")
 
 
 def classify_lake(rel):
@@ -525,6 +525,9 @@ def build_lifespans(groups, probe=False):
             reg[str(row["symbol"]).upper()] = dict(
                 first=_to_ts(row.get("first_date")),
                 last_trade=_to_ts(row.get("last_trade_date")))
+    # 스냅샷일 = 레지스트리가 본 마지막 날. 파일에 생성일 컬럼이 없어 last_trade_date 최댓값으로 추정한다.
+    lts = [v["last_trade"] for v in reg.values() if v["last_trade"] is not None]
+    reg_snapshot = max(lts) if lts else pd.Timestamp.max
 
     ceiling = as_of("klines")
     # 보유 시작이 수집 하한(2022-01) 부근인 종목만 2021 상장 여부가 모호하다
@@ -551,6 +554,11 @@ def build_lifespans(groups, probe=False):
 
         end, lt = ceiling, reg.get(sym, {}).get("last_trade")
         # is_live 는 신뢰할 수 없다(ALPHAUSDT 등). last_trade_date 를 권위로 쓴다.
+        # 단 last_trade_date == 레지스트리 스냅샷일 은 "그날까지 살아 있었다" 일 뿐 종료가 아니다
+        # (살아 있는 520종이 전부 스냅샷일 2026-08-31 로 찍혀 꼬리 결손이 사라졌던 버그).
+        # 레이크 보유 끝으로는 판정하지 않는다 — 폐지 뒤 무거래 봉이 남아 있다 (AGIXUSDT 15m 등).
+        if lt is not None and lt >= reg_snapshot:
+            lt = None
         if lt is not None and lt < ceiling - pd.Timedelta(days=7):
             end = lt
             note = (note + " | " if note else "") + f"{fmt(lt)} 거래 종료(폐지/중단) — 이후 결손 아님"
@@ -586,7 +594,11 @@ def build_ledger(files, probe=False):
         we = min(as_of(kind), lf["end"])
         note = lf["note"]
 
-        if kind in ("funding", "metrics", "daily_qv") or itv == tgt:
+        if kind == "daily_qv":
+            # 1d klines 의 quote_volume 과 같은 값 (BTCUSDT 1,712일 대조, 차 중앙값 0 — 2026-10-05).
+            # 아카이브 상품이 아니라 수집기도 없다. 보존하되 채울 의무는 없다.
+            tier_role = "SUPERSEDED"
+        elif kind in ("funding", "metrics") or itv == tgt:
             tier_role = "TARGET"
         elif MINUTES.get(itv, 0) > MINUTES.get(tgt, 0):
             tier_role = "SUPERSEDED"
@@ -595,7 +607,8 @@ def build_ledger(files, probe=False):
 
         if tier_role in ("SUPERSEDED", "BONUS"):
             gaps, status = [], tier_role
-            note = (note + " | " if note else "") + f"기준 해상도 {tgt} 에서 리샘플 — 수집 대상 아님"
+            why = "1d klines quote_volume 으로 대체" if kind == "daily_qv" else f"기준 해상도 {tgt} 에서 리샘플"
+            note = (note + " | " if note else "") + f"{why} — 수집 대상 아님"
         elif we <= ws:
             gaps, status = [], "COMPLETE"
             note = (note + " | " if note else "") + "목표 구간 없음(상장 전/폐지 후)"
@@ -692,9 +705,11 @@ def write_summary(path, files, ledger, rollup):
          "## 1. 천장(as_of) — 상수가 아니라 계산값\n",
          "상수로 박으면 파편화가 재발한다. 매 실행마다 다시 계산된다.\n",
          "| 종류 | 일별 파일 | as_of | 아카이브 하한 |", "|---|---|---|---|"]
-    for k in ("klines", "metrics", "funding", "daily_qv"):
+    for k in ("klines", "metrics", "funding"):
         L.append(f"| {k} | {'있음' if HAS_DAILY_FILES[k] else '**없음(월별 전용)**'} | "
                  f"{fmt(as_of(k))} | {fmt(ARCHIVE_FLOOR[k])} |")
+    L += ["\n`as_of` 는 계산값이고 실제 보유 끝은 수집 결과다. 아카이브 일별 파일은 하루가량 늦게 게시되므로 "
+          "보유 끝이 `as_of` 보다 1일 이내로 짧은 것은 결손으로 세지 않는다 (허용 오차 max(1일, 3봉))."]
     L += [f"\n목표 구간 시작: **{fmt(TARGET_START)}** — BTCUSDT 기준 metrics 아카이브 하한 (3분할 경계는 AGENTS.md §9)\n",
           f"## 2. 채워야 할 구멍 — 합계 약 {total/1000:.2f} GB\n",
           "| 종류 | 해상도 | 종목 | 결손 모양 | 예상 수집량 |", "|---|---|---|---|---|"]
@@ -713,7 +728,7 @@ def write_summary(path, files, ledger, rollup):
     if os.path.exists(ABSENT_CSV):
         ab = pd.read_csv(ABSENT_CSV)
         L += [f"\n## 3. 아카이브에 없어 채울 수 없는 구간 — {len(ab)}건\n",
-              "`tools/fetch_archive.py --verify-absent` 로 전 단위 404 를 확인한 구간이다.",
+              "`platform/data/fetch_archive.py --verify-absent` 로 전 단위 404 를 확인한 구간이다.",
               "**다시 채우려 시도하지 않는다.** 새 결손이 생기면 같은 명령으로 재확인한다.\n",
               "| 종류 | 해상도 | 종목 | 구간 | 확인일 |", "|---|---|---|---|---|"]
         for key, g in ab.groupby(["kind", "interval", "start", "end"], dropna=False):

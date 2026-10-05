@@ -22,9 +22,9 @@
   4. 출처 대장(manifests/datalake_provenance.csv) 기록
 
 사용법:
-    python tools/migrate_to_datalake.py --dry-run     # 계획만 출력
-    python tools/migrate_to_datalake.py               # 실제 이관
-    python tools/migrate_to_datalake.py --kinds klines --symbols BTCUSDT
+    python platform/data/migrate_to_datalake.py --dry-run     # 계획만 출력
+    python platform/data/migrate_to_datalake.py               # 실제 이관
+    python platform/data/migrate_to_datalake.py --kinds klines --symbols BTCUSDT
 """
 
 import argparse
@@ -43,7 +43,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import coverage_ledger as CL  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LAKE = os.path.join(ROOT, "datalake")
 RAW = os.path.join(LAKE, "raw", "binance_um")
 # 시장별 원천 루트. um=USDT-M 무기한(기본), spot=현물 (AGENTS.md §6)

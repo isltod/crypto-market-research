@@ -82,6 +82,7 @@ BTCUSDT 1m / 메이저 12종 5m / 유니버스 231종 15m / 전 종목 1d.
 스키마는 정규화한다 (`timestamp, open, high, low, close, volume, quote_volume, trades, taker_buy_volume, taker_buy_quote_volume`). 없는 컬럼은 NaN.
 동일 timestamp 충돌은 ARCHIVE > REST. 충돌 건수는 출처 대장에 기록되며 0 이 아닌 구간은 신뢰하지 않는다.
 `datalake/` 가 기준이다. 원본 저장소 경로를 직접 읽지 않는다.
+klines 는 `platform/data/loader.py::load_klines` 로 읽는다 — 현물·무기한 접합(`market` 열)과 빠진 봉 채움(`is_filled` 열)을 한 곳에서 한다. 연구 코드에서 따로 채우지 않는다.
 → [근거 §6](reference/data-policy.md#6-저장-레이아웃)
 
 ### 7. 수집기
@@ -134,6 +135,7 @@ python platform/data/fetch_archive.py --verify-absent      # 남은 결손이 �
 ### 10. 파일 역할
 
 `RAW` 불변·추가만 / `PIT` 보존 최우선 / `DERIVED` 삭제 대상(유니크한 꼬리 확인 후) / `LIVE` append-only.
+`LIVE` 는 `datalake/live/` 에 두고 `raw/` 와 섞지 않는다. 아카이브가 나오면 대조한다 (절차: 근거 §10).
 → [근거 §10](reference/data-policy.md#10-파일-역할)
 
 ### 11. 원장·이관 도구
@@ -152,7 +154,9 @@ python platform/data/migrate_to_datalake.py --dry-run
 | `manifests/datalake_provenance.csv` | 파티션별 출처·충돌 건수 |
 | `manifests/archive_absent.csv` | 취득 불가 확인 구간 |
 
-> 도구는 아직 `tools/` 에 있다. `platform/data/` 로 옮기는 것은 이관 1단계다.
+`platform/data/` 에는 위 도구와 함께 로더(`loader.py`), 현물·무기한 감사(`audit_spot_um.py`)가 있다.
+'platform' 은 파이썬 표준 모듈 이름과 겹치므로 패키지로 import 하지 않는다 — 스크립트로 실행하거나 `sys.path` 에 `platform/data` 를 넣는다.
+`daily_qv` 는 1d klines 의 `quote_volume` 으로 대체됐다 (원장 `SUPERSEDED`). 새로 쓰지 않는다.
 
 ---
 
