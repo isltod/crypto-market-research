@@ -1,22 +1,21 @@
 ﻿kind,interval,tier_role,status,gap_shape,symbol_count,symbols,held_mb,est_fetch_mb,note
-klines,1d,TARGET,PARTIAL,TAIL:최근 16일,3,"BLUEBIRDUSDT, BTCSTUSDT, FOOTBALLUSDT",0.0,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2022-09-01 상장 추정 — 그 이전은 결손 아님 / 2022-11-02 상장 추정 — 그 이전은 결손 아님
-daily_qv,1d,TARGET,PARTIAL,TAIL:최근 26일,1,DEFIUSDT,0.0,0.0,
-klines,1d,TARGET,COMPLETE,,601,"0GUSDT, 1000000BOBUSDT, 1000000MOGUSDT, 1000CATUSDT, 1000CHEEMSUSDT 외 596종",13.0,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2021-01-19 상장 추정 — 그 이전은 결손 아님 / 2021-01-26 상장 추정 — 그 이전은 결손 아님 / 2022-02-10 상장 추정 — 그 이전은 결손 아님 / 2022-02-11 상장 추정 — 그 이전은 결손 아님 / 2022-03-08 상장 추정 — 그 이전은 결손 아님 / 2022
-funding,,TARGET,COMPLETE,,235,"0GUSDT, 1000000MOGUSDT, 1000BONKUSDT, 1000BTTCUSDT, 1000FLOKIUSDT 외 230종",18.1,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2021-01-25 상장 추정 — 그 이전은 결손 아님 / 2021-01-28 상장 추정 — 그 이전은 결손 아님 / 2022-01-26 상장 추정 — 그 이전은 결손 아님 / 2022-02-21 상장 추정 — 그 이전은 결손 아님 / 2022-03-14 상장 추정 — 그 이전은 결손 아님 / 2022
-klines,15m,TARGET,COMPLETE,,218,"1000BONKUSDT, 1000BTTCUSDT, 1000FLOKIUSDT, 1000LUNCUSDT, 1000PEPEUSDT 외 213종",1025.8,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2021-01-25 상장 추정 — 그 이전은 결손 아님 / 2021-01-28 상장 추정 — 그 이전은 결손 아님 / 2022-01-26 상장 추정 — 그 이전은 결손 아님 / 2022-02-21 상장 추정 — 그 이전은 결손 아님 / 2022-03-14 상장 추정 — 그 이전은 결손 아님 / 2022
-daily_qv,1d,TARGET,COMPLETE,,69,"1INCHUSDT, AAVEUSDT, ADAUSDT, ALGOUSDT, ALPHAUSDT 외 64종",0.0,0.0,2024-06-11 거래 종료(폐지/중단) — 이후 결손 아님 / 2024-06-25 거래 종료(폐지/중단) — 이후 결손 아님 / 2024-12-03 거래 종료(폐지/중단) — 이후 결손 아님 / 2024-12-23 거래 종료(폐지/중단) — 이후 결손 아님 / 2025-01-06 거래 종료(폐지/중단) — 이후 결손 아님 / 2025-01-31 거래 종
-metrics,5m,TARGET,COMPLETE,,13,"1000SHIBUSDT, ADAUSDT, AVAXUSDT, BNBUSDT, BTCUSDT 외 8종",409.8,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2026-08-31 거래 종료(폐지/중단) — 이후 결손 아님
-klines,5m,TARGET,COMPLETE,,12,"1000SHIBUSDT, ADAUSDT, AVAXUSDT, BNBUSDT, DOGEUSDT 외 7종",397.5,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2026-08-31 거래 종료(폐지/중단) — 이후 결손 아님
-klines,1m,TARGET,COMPLETE,,1,BTCUSDT,351.6,0.0,2026-08-31 거래 종료(폐지/중단) — 이후 결손 아님
+daily_qv,1d,TARGET,PARTIAL,TAIL:최근 26일,57,"1INCHUSDT, AAVEUSDT, ADAUSDT, ALGOUSDT, ATOMUSDT 외 52종",0.0,0.06,
+klines,1d,TARGET,COMPLETE,,604,"0GUSDT, 1000000BOBUSDT, 1000000MOGUSDT, 1000CATUSDT, 1000CHEEMSUSDT 외 599종",14.8,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2021-01-19 상장 추정 — 그 이전은 결손 아님 / 2021-01-26 상장 추정 — 그 이전은 결손 아님 / 2022-02-10 상장 추정 — 그 이전은 결손 아님 / 2022-02-11 상장 추정 — 그 이전은 결손 아님 / 2022-03-08 상장 추정 — 그 이전은 결손 아님 / 2022
+funding,,TARGET,COMPLETE,,235,"0GUSDT, 1000000MOGUSDT, 1000BONKUSDT, 1000BTTCUSDT, 1000FLOKIUSDT 외 230종",18.3,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2021-01-25 상장 추정 — 그 이전은 결손 아님 / 2021-01-28 상장 추정 — 그 이전은 결손 아님 / 2022-01-26 상장 추정 — 그 이전은 결손 아님 / 2022-02-21 상장 추정 — 그 이전은 결손 아님 / 2022-03-14 상장 추정 — 그 이전은 결손 아님 / 2022
+klines,15m,TARGET,COMPLETE,,218,"1000BONKUSDT, 1000BTTCUSDT, 1000FLOKIUSDT, 1000LUNCUSDT, 1000PEPEUSDT 외 213종",1055.2,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2021-01-25 상장 추정 — 그 이전은 결손 아님 / 2021-01-28 상장 추정 — 그 이전은 결손 아님 / 2022-01-26 상장 추정 — 그 이전은 결손 아님 / 2022-02-21 상장 추정 — 그 이전은 결손 아님 / 2022-03-14 상장 추정 — 그 이전은 결손 아님 / 2022
+daily_qv,1d,TARGET,COMPLETE,,13,"ALPHAUSDT, BALUSDT, BLZUSDT, FLMUSDT, FTMUSDT 외 8종",0.0,0.0,2024-06-11 거래 종료(폐지/중단) — 이후 결손 아님 / 2024-06-25 거래 종료(폐지/중단) — 이후 결손 아님 / 2024-12-03 거래 종료(폐지/중단) — 이후 결손 아님 / 2024-12-23 거래 종료(폐지/중단) — 이후 결손 아님 / 2025-01-06 거래 종료(폐지/중단) — 이후 결손 아님 / 2025-01-31 거래 종
+metrics,5m,TARGET,COMPLETE,,13,"1000SHIBUSDT, ADAUSDT, AVAXUSDT, BNBUSDT, BTCUSDT 외 8종",416.9,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 아카이브 미보유 구간 제외
+klines,5m,TARGET,COMPLETE,,12,"1000SHIBUSDT, ADAUSDT, AVAXUSDT, BNBUSDT, DOGEUSDT 외 7종",403.8,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님
+klines,1m,TARGET,COMPLETE,,1,BTCUSDT,351.6,0.0,
 aggTrades,tick,OPTION,FETCHABLE,,1,BTCUSDT,0.0,≈47GB,체결 틱. 실측 847MB/월(zip). 전략1 슬리피지·체결 모델 실증용
 trades,tick,OPTION,FETCHABLE,,1,BTCUSDT,0.0,≈78GB,"실측 1,405MB/월(zip). aggTrades 로 대체 가능한 경우가 많음"
 bookTicker,tick,OPTION,OVER_BUDGET,,1,BTCUSDT,0.0,≈370GB,"최우선호가. 실측 6,713MB/월(zip). 여유 디스크 초과 — 구간 한정 필수"
 bookDepth,tick,OPTION,IMPOSSIBLE,,1,BTCUSDT,0.0,,USDⓈ-M 아카이브에 없음 (404 확인)
 liquidation,,OPTION,IMPOSSIBLE,,1,*,0.0,,아카이브 미제공. 라이브 웹소켓 수집 외 방법 없음
 metrics,5m,OPTION,FETCHABLE,,1,(universe 218종),0.0,≈5.6GB,OI·롱숏비율. 현재 13종만 보유. 아카이브 하한 2021-01-01
-klines,1h,BONUS,BONUS,,2,"1INCHUSDT, YFIUSDT",2.5,0.0,2026-08-31 거래 종료(폐지/중단) — 이후 결손 아님
+klines,1h,BONUS,BONUS,,2,"1INCHUSDT, YFIUSDT",2.5,0.0,기준 해상도 1d 에서 리샘플 — 수집 대상 아님
 klines,1d,SUPERSEDED,SUPERSEDED,,231,"1000BONKUSDT, 1000BTTCUSDT, 1000FLOKIUSDT, 1000LUNCUSDT, 1000PEPEUSDT 외 226종",15.7,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2021-01-25 상장 추정 — 그 이전은 결손 아님 / 2021-01-28 상장 추정 — 그 이전은 결손 아님 / 2022-01-26 상장 추정 — 그 이전은 결손 아님 / 2022-02-21 상장 추정 — 그 이전은 결손 아님 / 2022-03-14 상장 추정 — 그 이전은 결손 아님 / 2022
-klines,1h,SUPERSEDED,SUPERSEDED,,27,"AAVEUSDT, ADAUSDT, ATOMUSDT, AVAXUSDT, AXSUSDT 외 22종",42.6,0.0,2024-06-11 거래 종료(폐지/중단) — 이후 결손 아님 / 2024-12-23 거래 종료(폐지/중단) — 이후 결손 아님 / 2025-01-06 거래 종료(폐지/중단) — 이후 결손 아님 / 2026-08-31 거래 종료(폐지/중단) — 이후 결손 아님
-klines,15m,SUPERSEDED,SUPERSEDED,,13,"1000SHIBUSDT, ADAUSDT, AVAXUSDT, BNBUSDT, BTCUSDT 외 8종",98.2,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 2026-08-31 거래 종료(폐지/중단) — 이후 결손 아님
-klines,30m,SUPERSEDED,SUPERSEDED,,1,BTCUSDT,3.2,0.0,2026-08-31 거래 종료(폐지/중단) — 이후 결손 아님
-klines,5m,SUPERSEDED,SUPERSEDED,,1,BTCUSDT,75.3,0.0,2026-08-31 거래 종료(폐지/중단) — 이후 결손 아님
+klines,1h,SUPERSEDED,SUPERSEDED,,27,"AAVEUSDT, ADAUSDT, ATOMUSDT, AVAXUSDT, AXSUSDT 외 22종",42.6,0.0,2024-06-11 거래 종료(폐지/중단) — 이후 결손 아님 / 2024-12-23 거래 종료(폐지/중단) — 이후 결손 아님 / 2025-01-06 거래 종료(폐지/중단) — 이후 결손 아님 / 기준 해상도 15m 에서 리샘플 — 수집 대상 아님 / 기준 해상도 1m 에서 리샘플 — 수집 대상 아님 / 기준 해상도 5m 에서 리샘플 — 수집 대상 아님
+klines,15m,SUPERSEDED,SUPERSEDED,,13,"1000SHIBUSDT, ADAUSDT, AVAXUSDT, BNBUSDT, BTCUSDT 외 8종",98.2,0.0,2021-01 아카이브 없음 → 미상장. 결손 아님 / 기준 해상도 1m 에서 리샘플 — 수집 대상 아님 / 기준 해상도 5m 에서 리샘플 — 수집 대상 아님
+klines,30m,SUPERSEDED,SUPERSEDED,,1,BTCUSDT,3.2,0.0,기준 해상도 1m 에서 리샘플 — 수집 대상 아님
+klines,5m,SUPERSEDED,SUPERSEDED,,1,BTCUSDT,75.3,0.0,기준 해상도 1m 에서 리샘플 — 수집 대상 아님

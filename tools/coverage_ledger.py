@@ -525,6 +525,9 @@ def build_lifespans(groups, probe=False):
             reg[str(row["symbol"]).upper()] = dict(
                 first=_to_ts(row.get("first_date")),
                 last_trade=_to_ts(row.get("last_trade_date")))
+    # 스냅샷일 = 레지스트리가 본 마지막 날. 파일에 생성일 컬럼이 없어 last_trade_date 최댓값으로 추정한다.
+    lts = [v["last_trade"] for v in reg.values() if v["last_trade"] is not None]
+    reg_snapshot = max(lts) if lts else pd.Timestamp.max
 
     ceiling = as_of("klines")
     # 보유 시작이 수집 하한(2022-01) 부근인 종목만 2021 상장 여부가 모호하다
@@ -551,6 +554,11 @@ def build_lifespans(groups, probe=False):
 
         end, lt = ceiling, reg.get(sym, {}).get("last_trade")
         # is_live 는 신뢰할 수 없다(ALPHAUSDT 등). last_trade_date 를 권위로 쓴다.
+        # 단 last_trade_date == 레지스트리 스냅샷일 은 "그날까지 살아 있었다" 일 뿐 종료가 아니다
+        # (살아 있는 520종이 전부 스냅샷일 2026-08-31 로 찍혀 꼬리 결손이 사라졌던 버그).
+        # 레이크 보유 끝으로는 판정하지 않는다 — 폐지 뒤 무거래 봉이 남아 있다 (AGIXUSDT 15m 등).
+        if lt is not None and lt >= reg_snapshot:
+            lt = None
         if lt is not None and lt < ceiling - pd.Timedelta(days=7):
             end = lt
             note = (note + " | " if note else "") + f"{fmt(lt)} 거래 종료(폐지/중단) — 이후 결손 아님"
@@ -695,6 +703,8 @@ def write_summary(path, files, ledger, rollup):
     for k in ("klines", "metrics", "funding", "daily_qv"):
         L.append(f"| {k} | {'있음' if HAS_DAILY_FILES[k] else '**없음(월별 전용)**'} | "
                  f"{fmt(as_of(k))} | {fmt(ARCHIVE_FLOOR[k])} |")
+    L += ["\n`as_of` 는 계산값이고 실제 보유 끝은 수집 결과다. 아카이브 일별 파일은 하루가량 늦게 게시되므로 "
+          "보유 끝이 `as_of` 보다 1일 이내로 짧은 것은 결손으로 세지 않는다 (허용 오차 max(1일, 3봉))."]
     L += [f"\n목표 구간 시작: **{fmt(TARGET_START)}** — BTCUSDT 기준 metrics 아카이브 하한 (3분할 경계는 AGENTS.md §9)\n",
           f"## 2. 채워야 할 구멍 — 합계 약 {total/1000:.2f} GB\n",
           "| 종류 | 해상도 | 종목 | 결손 모양 | 예상 수집량 |", "|---|---|---|---|---|"]
