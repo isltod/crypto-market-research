@@ -304,8 +304,13 @@ class ChartManager {
     this.candlestickSeries.setData(candleData);
     this.volumeSeries.setData(volumeData);
     this._applyOverlay();
-    // 숨은 탭에서는 rAF 가 멈춰 _muted 가 풀리지 않으므로 타임아웃으로도 푼다
-    const unmute = () => { this._muted = false; };
+    // 숨은 탭에서는 rAF 가 멈춰 _muted 가 풀리지 않으므로 타임아웃으로도 푼다.
+    // 막혀 있는 동안 끌기가 끝나면 마지막 범위가 처리되지 않아 빈 칸이 남는다 — 풀릴 때 한 번 다시 처리한다
+    const unmute = () => {
+      if (!this._muted) return;
+      this._muted = false;
+      if (this._rangeDirty) { this._rangeDirty = false; this._onRange(); }
+    };
     requestAnimationFrame(() => requestAnimationFrame(unmute));
     setTimeout(unmute, 250);
   }
@@ -708,8 +713,14 @@ class ChartManager {
   _growFrontier() {
     const r = this.chart && this.chart.timeScale().getVisibleLogicalRange();
     if (!r || this._muted || this.frontier == null) return;
-    const want = Math.floor(r.to);
-    if (want > this.frontier) this.setFrontier(want);
+    // 오른쪽 여백(rightPad)만큼은 비워 둔다. 화면 끝까지 그리면 키보드 이동이 만든 5% 여백도 메워진다
+    const want = Math.floor(r.to) - this.rightPad(r.to - r.from);
+    if (want <= this.frontier) return;
+    // LWC 기본값(shiftVisibleRangeOnNewBar)은 봉이 늘면 화면을 그만큼 밀어 빈 칸이 계속 앞에 남는다
+    // (실측 2026-10-06: +800봉 끌기 → +2,640봉 이동). 늘릴 때만 잠깐 끈다
+    const ts = this.chart.timeScale();
+    ts.applyOptions({ shiftVisibleRangeOnNewBar: false });
+    try { this.setFrontier(want); } finally { ts.applyOptions({ shiftVisibleRangeOnNewBar: true }); }
   }
 
   /** 확대 배율이 바뀌면 여백 봉 수도 바뀐다. 보이는 폭의 5% 로 rightOffset 을 다시 맞춘다.
@@ -728,7 +739,10 @@ class ChartManager {
     if (!r || this.frontier == null) return;
     const w = r.to - r.from;
     const n = this.candles.length;
-    const next = Math.min(n - 1, Math.max(0, this.frontier + bars));
+    // 기준은 지금 화면의 오른쪽 끝 봉이다. frontier 는 왼쪽으로 끌어도 줄지 않으므로 그대로 쓰면
+    // 끌기 뒤 → 가 화면 한 칸이 아니라 frontier 너머로 튄다 (2026-10-06)
+    const cur = Math.min(this.frontier, Math.round(r.to) - this.rightPad(w));
+    const next = Math.min(n - 1, Math.max(0, cur + bars));
     this.setFrontier(next, { place: true, width: w });
   }
 
@@ -756,12 +770,17 @@ class ChartManager {
    */
   onVisibleRangeChange(cb) {
     if (this.chart) {
-      this.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
-        if (this._muted) return;
-        this._growFrontier();                 // 마우스로 오른쪽 끝에 닿으면 그만큼 더 그린다
-        cb(r);
+      this._rangeCb = cb;
+      this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+        if (this._muted) { this._rangeDirty = true; return; }
+        this._onRange();
       });
     }
+  }
+
+  _onRange() {
+    this._growFrontier();                     // 마우스로 오른쪽 끝에 닿으면 그만큼 더 그린다
+    if (this._rangeCb) this._rangeCb(this.chart.timeScale().getVisibleLogicalRange());
   }
 
   /** 원시 마커 직접 지정 (디버깅용). 실험 run 은 setOverlay 를 쓴다 */

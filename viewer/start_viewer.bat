@@ -34,7 +34,7 @@ if not exist "node_modules\duckdb" (
 if not exist "..\datalake\raw\binance_um\klines\symbol=BTCUSDT" (
     echo.
     echo [경고] datalake 에 BTCUSDT 캔들이 없습니다. 뷰어는 뜨지만 차트가 비어 있습니다.
-    echo         수집: python platform/data/fetch_archive.py --symbol BTCUSDT --kind klines --interval 1m --start 2020-12-01 --end 2023-07-01
+    echo         수집: python platform/data/fetch_archive.py --symbol BTCUSDT --kind klines --interval 1m --start 2024-02-01 --end 2026-10-05
     echo.
 )
 
