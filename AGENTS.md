@@ -61,7 +61,7 @@ reference/  방법론·근거·외부 지식        artifacts/  datalake/  manif
 
 ### 4. 아카이브 하한
 
-klines·funding 2020-01, metrics 는 BTCUSDT 2021-01-01 / 그 외 2021-12-01.
+klines·funding 2020-01, metrics 는 BTCUSDT 2021-01-01 / 그 외 2021-12-01, bookDepth(호가 깊이) 2023-01-01 (일별 파일만 — 월별 경로는 없다).
 **하한은 종류별·종목별로 다르다.** 전역 상수로 다루지 않는다.
 원장의 목표 구간 시작은 2021-01-01. 2020년 무기한은 BTCUSDT 1m·5m 만 보유하고 그 외는 취득 가능하나 보류
 (§9 Test 에 필요해지는 실험이 수집을 제안한다).
@@ -70,6 +70,7 @@ klines·funding 2020-01, metrics 는 BTCUSDT 2021-01-01 / 그 외 2021-12-01.
 ### 5. 해상도 계층
 
 BTCUSDT 1m / 메이저 12종 5m / 유니버스 231종 15m / 전 종목 1d.
+호가 깊이 bookDepth(약 30초 스냅샷)는 BTCUSDT 만 — 1분봉 테이커 거래량(공격하는 쪽)과 짝을 이루는 메이커 쪽 자료다.
 성긴 해상도는 수집 대상이 아니다(리샘플). 계층을 없애고 1분봉으로 통일하는 안은 기각됐다.
 → [근거 §5](reference/data-policy.md#5-해상도-계층을-유지하는-이유)
 
@@ -78,11 +79,12 @@ BTCUSDT 1m / 메이저 12종 5m / 유니버스 231종 15m / 전 종목 1d.
 `datalake/raw/binance_{market}/{kind}/symbol=X[/interval=Y]/{partition}.parquet`
 `market` 는 `um`(USDT-M 무기한, 기본) 또는 `spot`(현물, klines 만). 시장이 다른 데이터를 같은 루트에 섞지 않는다.
 현물은 무기한 아카이브(2019-12-31 시작) 이전 구간을 잇기 위한 것이며, 현재 BTCUSDT 1m·5m 2017-08-17 ~ 2020-12 만 보유한다 (무기한도 같은 구간의 1m·5m 을 2020 부터 보유). `fetch_archive.py --market spot`.
-1m 은 월별, 1d 는 단일, 그 외 연별. 심볼당 단일 파일을 만들지 않는다.
+1m · bookDepth 는 월별, 1d 는 단일, 그 외 연별. 심볼당 단일 파일을 만들지 않는다.
 스키마는 정규화한다 (`timestamp, open, high, low, close, volume, quote_volume, trades, taker_buy_volume, taker_buy_quote_volume`). 없는 컬럼은 NaN.
+bookDepth 는 스냅샷 하나 = 한 행으로 펼친다 (`timestamp, {bid|ask}_{qty|usd}_{20|100|200|300|400|500}bp`, ±0.2% 열은 원본에 생기기 전 NaN) — `loader.py::load_book_depth`. klines 와 붙일 때는 `grid="1m"` (봉 마감 전 마지막 스냅샷, `max_age` 5분 넘으면 NaN) 로 읽고 연구 코드에서 따로 맞추지 않는다.
 동일 timestamp 충돌은 ARCHIVE > REST. 충돌 건수는 출처 대장에 기록되며 0 이 아닌 구간은 신뢰하지 않는다.
 `datalake/` 가 기준이다. 원본 저장소 경로를 직접 읽지 않는다.
-klines 는 `platform/data/loader.py::load_klines` 로 읽는다 — 현물·무기한 접합(`market` 열)과 빠진 봉 채움(`is_filled` 열)을 한 곳에서 한다. 연구 코드에서 따로 채우지 않는다.
+klines 는 `platform/data/loader.py::load_klines` 로 읽는다 — 현물·무기한 접합(`market` 열), 어긋난 시각 정렬(현물 일부 구간), 빠진 봉 채움(`is_filled` 열)을 한 곳에서 한다. 연구 코드에서 따로 채우지 않는다.
 → [근거 §6](reference/data-policy.md#6-저장-레이아웃)
 
 ### 7. 수집기
@@ -90,6 +92,7 @@ klines 는 `platform/data/loader.py::load_klines` 로 읽는다 — 현물·무�
 `if file.exists(): return` 금지. `platform/data/fetch_archive.py` 가 구간 차집합으로 빠진 것만 받는다.
 ```bash
 python platform/data/fetch_archive.py --symbol BTCUSDT --kind klines --interval 1m --start 2021-01-01 --end 2022-01-01
+python platform/data/fetch_archive.py --symbol BTCUSDT --kind bookDepth --start 2023-01-01 --end 2026-10-26
 python platform/data/fetch_archive.py --from-ledger        # 원장의 결손 전부
 python platform/data/fetch_archive.py --verify-absent      # 남은 결손이 아카이브에 없는지 확인
 ```

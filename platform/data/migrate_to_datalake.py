@@ -84,6 +84,13 @@ METRICS_COLS = ["timestamp", "sum_open_interest", "sum_open_interest_value",
                 "count_toptrader_long_short_ratio", "sum_toptrader_long_short_ratio",
                 "count_long_short_ratio", "sum_taker_long_short_vol_ratio"]
 DAILY_QV_COLS = ["timestamp", "quote_volume"]
+# bookDepth (2026-10-26 추가): 아카이브 원본은 스냅샷 하나가 구간별 여러 행(timestamp, percentage, depth, notional)이다.
+# 레이크는 timestamp 로 중복을 지우므로 스냅샷 하나를 한 행으로 펼친다 — 정보 손실 없음.
+#   {bid|ask}_qty_{N}bp = 현재가 기준 N bp 안에 쌓인 누적 호가 수량(BTC), {bid|ask}_usd_{N}bp = 같은 범위의 금액(USDT)
+#   bid = percentage 음수(아래), ask = 양수(위). 20bp(±0.2%) 구간은 원본에 나중에 추가되어 그 전 날짜는 NaN.
+BOOKDEPTH_BPS = (20, 100, 200, 300, 400, 500)
+BOOKDEPTH_COLS = ["timestamp"] + [f"{side}_{v}_{bp}bp" for v in ("qty", "usd")
+                                  for side in ("bid", "ask") for bp in BOOKDEPTH_BPS]
 
 
 def _time_series(df):
@@ -149,6 +156,7 @@ def load(path, kind):
 # 목표: 파일 하나가 대략 1~30MB. 너무 잘면 스캔이 느려지고, 너무 크면 구멍을
 # 채울 때 전체 재작성이 되어 아무도 안 채우게 된다.
 #   1m  -> 월별 (월 약 2.4MB)      1d -> 단일 파일 (전체 약 40KB)
+#   bookDepth -> 월별 (30초 스냅샷, 하루 약 2,880행)
 #   그 외 -> 연별
 PARTITION_BY = {"1m": "M", "1d": "A"}
 
@@ -156,6 +164,8 @@ PARTITION_BY = {"1m": "M", "1d": "A"}
 def partition_unit(kind, interval):
     if kind == "daily_qv":
         return "A"
+    if kind == "bookDepth":
+        return "M"
     if kind in ("funding", "metrics"):
         return "Y"
     return PARTITION_BY.get(interval, "Y")

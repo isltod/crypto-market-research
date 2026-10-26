@@ -12,9 +12,10 @@
 몇 번을 돌려도 결과가 같다. 이미 있으면 조용히 건너뛴다.
 
 수집 단위와 파티션 단위는 다르다:
-    klines  : 월별 zip (진행 중인 달은 일별 zip) -> 1m 은 월별 파티션, 그 외 연별
-    metrics : 일별 zip 만 존재                   -> 연별 파티션
-    funding : 월별 zip 만 존재                   -> 연별 파티션
+    klines    : 월별 zip (진행 중인 달은 일별 zip) -> 1m 은 월별 파티션, 그 외 연별
+    metrics   : 일별 zip 만 존재                   -> 연별 파티션
+    funding   : 월별 zip 만 존재                   -> 연별 파티션
+    bookDepth : 일별 zip 만 존재 (2023-01-01~)     -> 월별 파티션, 스냅샷 하나를 한 행으로 펼쳐 저장
 
 사용법:
     python platform/data/fetch_archive.py --symbol BTCUSDT --kind klines --interval 1m \
@@ -53,6 +54,7 @@ ROOT = MIG.ROOT
 KLINE_RAW = ["open_time", "open", "high", "low", "close", "volume", "close_time",
              "quote_volume", "count", "taker_buy_volume", "taker_buy_quote_volume", "ignore"]
 FUNDING_RAW = ["calc_time", "funding_interval_hours", "last_funding_rate"]
+DAILY_ONLY = ("metrics", "bookDepth")   # 아카이브에 일별 zip 만 있는 종류
 
 
 def _get(url, retries=4):
@@ -101,6 +103,18 @@ def to_lake(df, kind):
         out["mark_price"] = float("nan")
         out["interval_h"] = pd.to_numeric(df["funding_interval_hours"], errors="coerce")
         return out[MIG.FUNDING_COLS]
+    if kind == "bookDepth":
+        # (timestamp, percentage, depth, notional) 긴 형태 → 스냅샷 하나 = 한 행 (MIG.BOOKDEPTH_COLS)
+        pct = pd.to_numeric(df["percentage"], errors="coerce")
+        bp = (pct.abs() * 100).round().astype("Int64")
+        side = pd.Series(["bid" if p < 0 else "ask" for p in pct], index=df.index)
+        d = pd.DataFrame({"timestamp": pd.to_datetime(df["timestamp"]), "side": side, "bp": bp,
+                          "qty": pd.to_numeric(df["depth"], errors="coerce"),
+                          "usd": pd.to_numeric(df["notional"], errors="coerce")})
+        d = d[d.bp.isin(MIG.BOOKDEPTH_BPS)]
+        w = d.pivot_table(index="timestamp", columns=["side", "bp"], values=["qty", "usd"], aggfunc="last")
+        w.columns = [f"{s}_{v}_{b}bp" for v, s, b in w.columns]
+        return w.reset_index().reindex(columns=MIG.BOOKDEPTH_COLS)
     raise ValueError(kind)
 
 
@@ -118,13 +132,37 @@ def held_by_period(kind, symbol, interval, market="um"):
     return counts
 
 
+def held_days(kind, symbol, interval, market="um"):
+    """레이크가 이미 갖고 있는 날짜 -> 행수."""
+    d = MIG.out_dir(kind, symbol, interval, market)
+    counts = {}
+    for f in sorted(glob.glob(os.path.join(d, "*.parquet"))):
+        s = pd.read_parquet(f, columns=["timestamp"])["timestamp"]
+        for k, n in s.dt.strftime("%Y-%m-%d").value_counts().items():
+            counts[k] = counts.get(k, 0) + int(n)
+    return counts
+
+
+def missing_days_whole_file(kind, symbol, interval, start, end, market="um"):
+    """bookDepth: 일별 파일 하나를 통째로 받으므로 '그날 행이 하나라도 있으면 받은 것' 이다.
+
+    아카이브의 일별 파일 자체가 스냅샷 수가 들쑥날쑥하다 (2,880 기대인데 2개뿐인 날도 있다 — 2024-06-12).
+    행 수 98% 규칙을 쓰면 그런 날이 낀 달을 매번 통째로 다시 받는다 (2026-10-26 실측: 다시 돌리면 509일).
+    """
+    have = held_days(kind, symbol, interval, market)
+    today = pd.Timestamp(datetime.now(timezone.utc).date())
+    days = pd.date_range(pd.Timestamp(start).normalize(), min(pd.Timestamp(end), today + pd.Timedelta(days=1)),
+                         freq="D", inclusive="left")
+    return [("daily", d.strftime("%Y-%m-%d")) for d in days if have.get(d.strftime("%Y-%m-%d"), 0) == 0]
+
+
 def missing_units(kind, symbol, interval, start, end, held, completeness=0.98, force_daily=False):
     """[start, end) 에서 아직 없는 수집 단위를 나열한다.
 
     한 달이 기대 봉 수의 98% 이상이면 보유로 본다 — 거래소 점검 등으로 몇 봉이
     비는 것은 정상이며, 그것 때문에 매번 재수집하면 멱등성이 깨진다.
     """
-    key = "metrics" if kind == "metrics" else ("funding" if kind == "funding" else interval)
+    key = kind if kind in ("metrics", "funding", "bookDepth") else interval
     bpd = CL.BARS_PER_DAY.get(key, 24)
     units = []
     cur = pd.Timestamp(start).to_period("M")
@@ -134,8 +172,8 @@ def missing_units(kind, symbol, interval, start, end, held, completeness=0.98, f
     while cur <= last:
         expected = cur.days_in_month * bpd
         if held.get(str(cur), 0) < expected * completeness:
-            if kind == "metrics" or cur >= this_month or force_daily:
-                # 일별 파일로만 존재하거나(metrics), 아직 진행 중인 달
+            if kind in DAILY_ONLY or cur >= this_month or force_daily:
+                # 일별 파일로만 존재하거나(metrics · bookDepth), 아직 진행 중인 달
                 d0 = max(pd.Timestamp(start), cur.start_time).normalize()
                 d1 = min(pd.Timestamp(end), cur.end_time, today).normalize()
                 for d in pd.date_range(d0, d1, freq="D"):
@@ -157,6 +195,9 @@ def build_url(kind, symbol, interval, scope, period, market="um"):
         return f"{VISION}/daily/metrics/{symbol}/{symbol}-metrics-{period}.zip"
     if kind == "funding":
         return f"{VISION}/monthly/fundingRate/{symbol}/{symbol}-fundingRate-{period}.zip"
+    if kind == "bookDepth":
+        # 월별 경로는 없다 (404). 2026-09-10 원장이 월별만 보고 'IMPOSSIBLE' 로 잘못 적었던 원인.
+        return f"{VISION}/daily/bookDepth/{symbol}/{symbol}-bookDepth-{period}.zip"
     raise ValueError(kind)
 
 
@@ -165,7 +206,10 @@ def fetch(symbol, kind, interval, start, end, dry=False, workers=8, quiet=False,
     """force_daily: 월별 파일이 특정 날짜를 누락한 경우가 있다(MINAUSDT 2023-02 실측).
     그럴 때 일별 파일로 내려가면 채워지는 날이 있다."""
     held = held_by_period(kind, symbol, interval, market)
-    units = missing_units(kind, symbol, interval, start, end, held, force_daily=force_daily)
+    if kind == "bookDepth":
+        units = missing_days_whole_file(kind, symbol, interval, start, end, market)
+    else:
+        units = missing_units(kind, symbol, interval, start, end, held, force_daily=force_daily)
     if not quiet:
         label = interval if interval else "-"
         print(f"[{kind}/{symbol}/{label}] {start} ~ {end}")
@@ -271,7 +315,7 @@ def from_ledger(dry, workers):
     led = pd.read_csv(lp)
     todo = led[(led.tier_role == "TARGET")
                & (led.status.isin(["PARTIAL", "EMPTY"]))
-               & (led.kind.isin(["klines", "funding", "metrics"]))].copy()
+               & (led.kind.isin(list(ARCHIVE_KINDS)))].copy()
     todo = todo.sort_values(["kind", "interval", "symbol"], na_position="first")
     print(f"원장 기준 대상 {len(todo)}개 시리즈\n")
 
@@ -312,7 +356,7 @@ def from_ledger(dry, workers):
 
 ABSENT_CSV = os.path.join(ROOT, "manifests", "archive_absent.csv")
 ABSENT_FIELDS = ["kind", "symbol", "interval", "start", "end", "units_checked", "verified_at", "note"]
-ARCHIVE_KINDS = ("klines", "metrics", "funding")   # data.binance.vision 이 제공하는 종류
+ARCHIVE_KINDS = ("klines", "metrics", "funding", "bookDepth")   # data.binance.vision 이 제공하는 종류
 
 
 def load_absent_rows():
@@ -380,7 +424,7 @@ def verify_absent(workers=16):
         itv = "" if pd.isna(r.interval) else str(r.interval)
         if r.kind == "metrics":
             itv = "5m"
-        elif r.kind == "funding":
+        elif r.kind in ("funding", "bookDepth"):
             itv = ""
         for part in str(r.gaps).split(" | "):
             try:
@@ -388,7 +432,7 @@ def verify_absent(workers=16):
             except ValueError:
                 continue
             units = []
-            if r.kind == "metrics" or (b - a).days <= 40:
+            if r.kind in DAILY_ONLY or (b - a).days <= 40:
                 for d in pd.date_range(a.normalize(), (b - pd.Timedelta(days=1)).normalize()):
                     units.append(("daily", d.strftime("%Y-%m-%d")))
             else:
@@ -452,7 +496,7 @@ def main():
     ap.add_argument("--verify-absent", action="store_true",
                     help="남은 결손이 아카이브에 실제로 없는지 확인해 기록한다")
     ap.add_argument("--symbol")
-    ap.add_argument("--kind", choices=["klines", "metrics", "funding"])
+    ap.add_argument("--kind", choices=["klines", "metrics", "funding", "bookDepth"])
     ap.add_argument("--interval", default="")
     ap.add_argument("--start")
     ap.add_argument("--end", help="배타적 상한 (예: 2022-01-01)")

@@ -54,9 +54,11 @@ ARCHIVE_FLOOR = {
     "funding": pd.Timestamp("2020-01-01"),
     "metrics": pd.Timestamp("2021-01-01"),
     "daily_qv": pd.Timestamp("2020-01-01"),
+    # 2026-10-26 실측: 일별 파일이 2023-01-01 부터 (2022-12-31 404). 월별 경로는 없다.
+    "bookDepth": pd.Timestamp("2023-01-01"),
 }
 # 일별 파일 제공 여부 → as_of 천장을 결정한다. fundingRate 는 월별 전용(404 확인).
-HAS_DAILY_FILES = {"klines": True, "metrics": True, "funding": False, "daily_qv": True}
+HAS_DAILY_FILES = {"klines": True, "metrics": True, "funding": False, "daily_qv": True, "bookDepth": True}
 
 # 해상도 계층 (목표). 시간축만 정렬하고 이 축은 건드리지 않는다.
 TIER = {
@@ -68,9 +70,11 @@ TIER = {
 
 # 실측 바이트/행 (parquet, 2026-09-10 측정) — 잔여 수집량 추정용
 BYTES_PER_ROW = {"1m": 54, "5m": 50, "15m": 45, "1h": 45, "4h": 45, "1d": 40,
-                 "metrics": 53, "funding": 30}
+                 "metrics": 53, "funding": 30, "bookDepth": 163}
 BARS_PER_DAY = {"1m": 1440, "5m": 288, "15m": 96, "1h": 24, "4h": 6, "1d": 1,
-                "metrics": 288, "funding": 3}
+                "metrics": 288, "funding": 3, "bookDepth": 2880}   # bookDepth = 30초 스냅샷
+# 종류 자체가 해상도를 정하는 것 (interval 대신 kind 로 BARS_PER_DAY · BYTES_PER_ROW 를 찾는다)
+KIND_KEYED = ("metrics", "funding", "bookDepth")
 
 
 def as_of(kind: str) -> pd.Timestamp:
@@ -355,7 +359,7 @@ def fmt_ranges(rs):
 
 
 def est_mb(kind, interval, gaps):
-    key = "metrics" if kind == "metrics" else ("funding" if kind == "funding" else interval)
+    key = kind if kind in KIND_KEYED else interval
     bpd, bpr = BARS_PER_DAY.get(key), BYTES_PER_ROW.get(key)
     if not bpd or not bpr:
         return ""
@@ -385,7 +389,8 @@ def target_interval(symbol, tiers):
 # ─────────────────────────────────────────────────────────────────────────────
 # 보유하지 않은 데이터 종류 — "없음"이 아니라 "가격표가 붙은 선택지"로 기록한다.
 # 이 표가 없으면 에이전트는 취득 가능한 데이터를 말없이 포기한다.
-# (2026-09-10 data.binance.vision 실측)
+# (2026-09-10 data.binance.vision 실측. 2026-10-26 정정 — bookDepth 는 월별 경로만 보고 'IMPOSSIBLE' 로
+#  잘못 적었었다. 일별 경로에 2023-01-01 부터 있어 이제 보유 종류(TARGET)로 수집한다. bookTicker 는 2024-04 까지만.)
 # ─────────────────────────────────────────────────────────────────────────────
 UNHELD = [
     dict(kind="aggTrades", symbol="BTCUSDT", interval="tick", status="FETCHABLE",
@@ -393,9 +398,8 @@ UNHELD = [
     dict(kind="trades", symbol="BTCUSDT", interval="tick", status="FETCHABLE",
          est="≈78GB", note="실측 1,405MB/월(zip). aggTrades 로 대체 가능한 경우가 많음"),
     dict(kind="bookTicker", symbol="BTCUSDT", interval="tick", status="OVER_BUDGET",
-         est="≈370GB", note="최우선호가. 실측 6,713MB/월(zip). 여유 디스크 초과 — 구간 한정 필수"),
-    dict(kind="bookDepth", symbol="BTCUSDT", interval="tick", status="IMPOSSIBLE",
-         est="", note="USDⓈ-M 아카이브에 없음 (404 확인)"),
+         est="≈370GB", note="최우선호가. 실측 6,713MB/월(zip). 여유 디스크 초과 — 구간 한정 필수. "
+                            "**2024-04 까지만 제공** (2024-05 부터 404, 2026-10-26 확인)"),
     dict(kind="liquidation", symbol="*", interval="", status="IMPOSSIBLE",
          est="", note="아카이브 미제공. 라이브 웹소켓 수집 외 방법 없음"),
     dict(kind="metrics", symbol="(universe 218종)", interval="5m", status="FETCHABLE",
@@ -448,6 +452,8 @@ def classify_lake(rel):
             itv = "1d"
         elif kind == "metrics":
             itv = "5m"
+        elif kind == "bookDepth":
+            itv = "30s"
         return dict(role="RAW", kind=kind, symbol=sym, interval=itv)
     return dict(role="DERIVED", kind="unknown", symbol="", interval="")
 
@@ -584,7 +590,7 @@ def build_ledger(files, probe=False):
     for (kind, sym, itv), fs in sorted(groups.items()):
         floor = ARCHIVE_FLOOR.get(kind, TARGET_START)
         tgt = target_interval(sym, tiers)
-        key = "metrics" if kind == "metrics" else ("funding" if kind == "funding" else itv)
+        key = kind if kind in KIND_KEYED else itv
         bpd = BARS_PER_DAY.get(key, 24)
         tol = pd.Timedelta(days=max(1.0, 3.0 / bpd))
         have = merge_ranges([(f["start"], f["end"]) for f in fs])
@@ -598,7 +604,7 @@ def build_ledger(files, probe=False):
             # 1d klines 의 quote_volume 과 같은 값 (BTCUSDT 1,712일 대조, 차 중앙값 0 — 2026-10-05).
             # 아카이브 상품이 아니라 수집기도 없다. 보존하되 채울 의무는 없다.
             tier_role = "SUPERSEDED"
-        elif kind in ("funding", "metrics") or itv == tgt:
+        elif kind in KIND_KEYED or itv == tgt:
             tier_role = "TARGET"
         elif MINUTES.get(itv, 0) > MINUTES.get(tgt, 0):
             tier_role = "SUPERSEDED"
@@ -705,7 +711,7 @@ def write_summary(path, files, ledger, rollup):
          "## 1. 천장(as_of) — 상수가 아니라 계산값\n",
          "상수로 박으면 파편화가 재발한다. 매 실행마다 다시 계산된다.\n",
          "| 종류 | 일별 파일 | as_of | 아카이브 하한 |", "|---|---|---|---|"]
-    for k in ("klines", "metrics", "funding"):
+    for k in ("klines", "metrics", "funding", "bookDepth"):
         L.append(f"| {k} | {'있음' if HAS_DAILY_FILES[k] else '**없음(월별 전용)**'} | "
                  f"{fmt(as_of(k))} | {fmt(ARCHIVE_FLOOR[k])} |")
     L += ["\n`as_of` 는 계산값이고 실제 보유 끝은 수집 결과다. 아카이브 일별 파일은 하루가량 늦게 게시되므로 "
