@@ -84,7 +84,9 @@ def _unzip_csv(content, names=None):
 def to_lake(df, kind):
     """아카이브 원본 -> 레이크 정규 스키마 (AGENTS.md §6)"""
     if kind == "klines":
-        out = pd.DataFrame({"timestamp": pd.to_datetime(pd.to_numeric(df["open_time"]), unit="ms")})
+        t = pd.to_numeric(df["open_time"])
+        t = t.where(t < 10**14, t // 1000)          # 현물 아카이브는 2025-01 부터 마이크로초 (밀리초는 ~1.8e12)
+        out = pd.DataFrame({"timestamp": pd.to_datetime(t, unit="ms")})
         pairs = [("open", "open"), ("high", "high"), ("low", "low"), ("close", "close"),
                  ("volume", "volume"), ("quote_volume", "quote_volume"), ("count", "trades"),
                  ("taker_buy_volume", "taker_buy_volume"),

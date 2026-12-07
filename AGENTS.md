@@ -78,10 +78,10 @@ BTCUSDT 1m / 메이저 12종 5m / 유니버스 231종 15m / 전 종목 1d.
 
 `datalake/raw/binance_{market}/{kind}/symbol=X[/interval=Y]/{partition}.parquet`
 `market` 는 `um`(USDT-M 무기한, 기본) 또는 `spot`(현물, klines 만). 시장이 다른 데이터를 같은 루트에 섞지 않는다.
-현물은 무기한 아카이브(2019-12-31 시작) 이전 구간을 잇기 위한 것이며, 현재 BTCUSDT 1m·5m 2017-08-17 ~ 2020-12 만 보유한다 (무기한도 같은 구간의 1m·5m 을 2020 부터 보유). `fetch_archive.py --market spot`.
+현물은 무기한 아카이브(2019-12-31 시작) 이전 구간을 잇고, 같은 시각의 현물·무기한 가격 차(베이시스)를 재기 위한 것이다. 현재 BTCUSDT 1m 2017-08-17 ~ (2021 부터는 베이시스용), 5m 2017-08-17 ~ 2020-12 만 보유한다 (무기한도 2020 부터의 1m·5m 을 보유). `fetch_archive.py --market spot`. 2021 이후 현물은 `load_klines(..., market="spot")` 로 읽는다 (`auto` 는 2020 이전만 현물).
 1m · bookDepth 는 월별, 1d 는 단일, 그 외 연별. 심볼당 단일 파일을 만들지 않는다.
 스키마는 정규화한다 (`timestamp, open, high, low, close, volume, quote_volume, trades, taker_buy_volume, taker_buy_quote_volume`). 없는 컬럼은 NaN.
-bookDepth 는 스냅샷 하나 = 한 행으로 펼친다 (`timestamp, {bid|ask}_{qty|usd}_{20|100|200|300|400|500}bp`, ±0.2% 열은 원본에 생기기 전 NaN) — `loader.py::load_book_depth`. klines 와 붙일 때는 `grid="1m"` (봉 마감 전 마지막 스냅샷, `max_age` 5분 넘으면 NaN) 로 읽고 연구 코드에서 따로 맞추지 않는다.
+bookDepth 는 스냅샷 하나 = 한 행으로 펼친다 (`timestamp, {bid|ask}_{qty|usd}_{20|100|200|300|400|500}bp`, ±0.2% 열은 원본에 생기기 전 NaN) — `loader.py::load_book_depth`. klines 와 붙일 때는 `grid="1m"` (봉 마감 전 마지막 스냅샷, `max_age` 5분 넘으면 NaN) 로 읽고 연구 코드에서 따로 맞추지 않는다. **원본에 값이 며칠씩 멈춘 구간이 있다** (2025-04-16 ~ 05-19 등, 스냅샷 3.35%) — 로더는 아직 거르지 않으므로 [§6](reference/data-policy.md#6-저장-레이아웃) 의 기준으로 거른다.
 동일 timestamp 충돌은 ARCHIVE > REST. 충돌 건수는 출처 대장에 기록되며 0 이 아닌 구간은 신뢰하지 않는다.
 `datalake/` 가 기준이다. 원본 저장소 경로를 직접 읽지 않는다.
 klines 는 `platform/data/loader.py::load_klines` 로 읽는다 — 현물·무기한 접합(`market` 열), 어긋난 시각 정렬(현물 일부 구간), 빠진 봉 채움(`is_filled` 열)을 한 곳에서 한다. 연구 코드에서 따로 채우지 않는다.
