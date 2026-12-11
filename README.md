@@ -1,69 +1,64 @@
-# crypto-asset-auto-trader
+# 암호화폐 시장 연구
 
-분산 진행되던 바이낸스 선물 자동매매 개발을 하나로 모으는 통합 저장소.
+바이낸스 선물 시장의 데이터를 모으고, 거래 아이디어가 실제로 통하는지 확인한 기록입니다.
+수익을 보여 주기보다 **좋아 보이는 결과를 의심하고, 아니면 버리는 과정**을 남겼습니다.
 
-| 원본 | 성격 |
+| | |
 |---|---|
-| `E:\Devs\cabt_drl` | RADE / FLARE / M-RADE 계열. 2021년 데이터의 유일 보유처였음 |
-| `E:\Devs\extreme_trading_experiments` | 고레버리지 스캘핑 실험실. strat01~03, 알파 탐색 |
+| **데이터** | 바이낸스 공개 자료 5,700만 행 (2026년 12월 기준) |
+| **공개한 연구** | 시장 구조 연구 1건, 버린 거래 아이디어 2건 |
+| **모의 거래** | 2026년 10월부터 차례로 시작한 전략 4개를 실제 돈 없이 시험 중 (규칙은 이 저장소에 싣지 않음) |
 
-두 저장소는 한 연구의 두 갈래이며(M-RADE 에서 합류), **읽기 전용**으로 취급한다.
+## 대표 연구: 미래를 다 안다면, 어디서 가장 많이 벌까?
 
-## 먼저 읽을 것
+**질문.** 미래를 전부 아는 거래자가 가장 유리한 시간 단위를 찾으면, 그곳에 따라갈 만한 추세가 있지 않을까?
 
-| 문서 | 무엇 | 언제 |
-|---|---|---|
-| [`AGENTS.md`](AGENTS.md) | 지켜야 할 규칙 | 매 세션 |
-| [`reference/architecture.md`](reference/architecture.md) | 왜 이 구조인가 | 구조를 바꾸려 할 때 |
-| [`reference/data-policy.md`](reference/data-policy.md) | 데이터 규칙의 근거·실측 | 규칙이 의심될 때 |
-| [`manifests/coverage_summary.md`](manifests/coverage_summary.md) | 무엇을 갖고 있고 어디가 비었나 | 데이터가 필요할 때 |
+**방법.** 비교할 가짜 시장을 만들었습니다. 비트코인이 1분마다 움직인 크기는 그대로 두고, 오르내리는 방향만 무작위로 섞었습니다. 통과 기준은 [결과를 보기 전에 적어 두었습니다](research/ceiling/decisions/2026-09-12_pre_declaration.md).
 
-## 진행 상태
+**결과.** 예상이 틀렸습니다. 60가지 조건 모두에서 실제 시장의 수익이 가짜 시장보다 낮았습니다. 실제 가격은 움직인 만큼 일부를 되돌려서, 큰 추세가 생각보다 덜 생겼기 때문입니다.
 
-### 데이터 — 완료
+![미래를 다 아는 거래자의 수익: 실제 시장이 섞은 시장보다 7~17% 낮다](research/ceiling/fig/readme_real_vs_shuffled.png)
 
-| 단계 | 결과 |
+가설은 기각으로 남겼고, 결과를 본 뒤에 세운 규칙은 [사후 규칙이라고 따로 밝혔습니다](research/ceiling/decisions/2026-09-12_two_sided_rule.md). → [판정 전문](research/ceiling/VERDICT.md)
+
+## 버린 아이디어
+
+| 아이디어 | 시험한 조건 | 버린 이유 |
+|---|---:|---|
+| 비트코인이 크게 움직일 때 과하게 따라간 코인은 제자리로 돌아온다 | 2,870개 | 수수료를 넘긴 조건이 하나도 없음 |
+| 강제 청산으로 급변한 직후에는 반대로 되돌아온다 | 4,320개 | 이익이 작아, 체결 가격이 조금만 나빠져도 거의 남지 않음 |
+
+→ [두 아이디어를 버린 근거](research/ceiling/decisions/2026-09-15_liquidation_flush_rejection.md)
+
+## 모의 거래에서 지키는 원칙
+
+- **판정 기준을 미리 적습니다.** 몇 번 거래한 뒤 무엇을 보고 판단할지 먼저 정합니다. 네 전략 모두 아직 판정 전이라 성과를 주장하지 않습니다.
+- **잃었다고 바로 뒤집지 않습니다.** 2026년 11월 한 전략이 크게 잃자, 부진할 때 반대로 거래하는 방법을 3년 5개월 자료로 시험했습니다. 위험 대비 수익(샤프 지수)이 0.62~0.96으로, 그대로 둔 1.18보다 낮아 규칙을 유지했습니다.
+
+## AI와 일하는 방식
+
+코드와 문서는 대부분 AI 에이전트가 작성했습니다. 무엇을 알아볼지 정하고, 결과를 의심해 다시 묻고, 채택할지 버릴지 결정하는 일은 제가 했습니다. AI가 지킬 규칙은 [AGENTS.md](AGENTS.md)에 있습니다. 예를 들면 이렇습니다.
+
+- 수익률만 적지 않고 최대 손실을 함께 적는다.
+- 근거 없이 추측하지 않고, 지나치게 칭찬하지 않는다.
+- 데이터가 없다고 포기하기 전에 [보유 목록](manifests/coverage_summary.md)부터 확인한다.
+
+## 폴더
+
+| 폴더 | 내용 |
 |---|---|
-| 커버리지 원장 · 데이터 규약 | 완료 |
-| `datalake/` 이관 · 스키마 정규화 · parquet 파티션 | 완료 |
-| 멱등 수집기 | 완료 |
-| 2021년 소급 | 완료 — 취득 가능한 결손 0건. 부재 29건은 검증 기록 |
+| [`research/`](research/REGISTRY.md) | 연구별 계획, 결과, 판정 |
+| [`platform/data/`](platform/data) | 데이터 수집, 점검, 불러오기 도구 (Python) |
+| [`viewer/`](viewer) | 거래 시점을 차트 위에서 확인하는 웹 화면 (Node.js, DuckDB) |
+| [`reference/`](reference) | 설계와 데이터 규칙의 근거 |
 
-`datalake/` 3,173파일 2.5GB, 49,091,535행. `.gitignore` 대상이며 `manifests/` 로 추적된다.
-
-### 구조 — 설계 완료, 이관 진행 중
-
-| 순서 | 작업 | 상태 |
-|---|---|---|
-| 1 | `tools/` → `platform/data/`, `research/REGISTRY.md` 뼈대 | **완료** (2026-10-05) |
-| 2 | `viewer/` 데이터 뷰어 | **완료** |
-| 3 | `research/rade/` 이관 + `artifacts/` 규약 | 미착수 |
-| 4 | `viewer/` 오버레이 레이어 | **완료** — ceiling run 으로 검증 (architecture §7-5) |
-| 5 | `research/strat03_regime/`, `research/m_rade/`, `platform/regime/` 공용화 | 미착수 |
-| 6 | `strat01`, `strat02` | 미착수 |
-| 7 | `flare`, `alpha_exploration` 폐기 기록 | 미착수 |
-
-설계 전문과 미결 항목: [`reference/architecture.md`](reference/architecture.md)
-
-## 실행
+위 그림은 저장소에 든 결과 파일로 다시 그릴 수 있습니다.
 
 ```bash
-# Python 도구 (원장·수집기). 루트 .venv 사용
-.venv/Scripts/python -X utf8 platform/data/coverage_ledger.py --probe
-
-# 뷰어. http://localhost:3000
-cd viewer && npm install && npm start
-#   또는 더블 클릭 — viewer/start_viewer_ps.bat (PowerShell 판, 권장) · viewer/start_viewer.bat (cmd 판)
-#   둘 다 Node 확인 → npm ci → 빈 포트 찾기 → 브라우저 열기까지 한다
-
-# 실험 run 과 뷰어 리샘플의 정렬 검증 (진입·청산 봉 종가 == trades.csv)
-cd viewer && node tools/check_run.js ceiling btcusdt_5m_l100
-
-# 노드 집합·국면 검출기 run 재생성 (research/extreme_breakout → artifacts/, architecture §7-6)
-.venv/Scripts/python -X utf8 research/extreme_breakout/exp/export_viewer.py
+pip install -r requirements.txt
+python -X utf8 research/ceiling/exp/make_readme_figure.py
 ```
 
-### 원장 갱신
+## 공개 범위
 
-`datalake/` 를 스캔해 `manifests/` 산출물을 다시 만든다. 읽기 전용 동작이다.
-데이터를 수집하거나 삭제한 뒤에는 반드시 다시 돌린다.
+비공개 작업 저장소에서 골라 만든 공개본입니다. 모의 거래 중인 전략의 규칙과 설정, 그 재료가 된 연구는 파일과 커밋 기록에서 뺐습니다. 그래서 일부 문서는 여기에 없는 파일을 언급합니다. 또 문서는 쓴 날짜를 기준으로 하므로, 그 뒤 중단한 전략이 '운용'으로 적혀 있기도 합니다.

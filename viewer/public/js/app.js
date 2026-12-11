@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const statusBadge = $('statusBadge');
 
   // 처음 열 때 올리는 run — 지금 진행 중인 작업이 기본이다 (없으면 캔들만)
-  const DEFAULT_RUN = 'extreme_breakout/btcusdt_1m_nodes_train';   // 현재 Train (AGENTS.md §9). 구 Train 은 btcusdt_1m_nodes
+  const DEFAULT_RUN = 'ceiling/btcusdt_5m_l200';
   // 버스트 시작으로 점프할 때의 화면: 커서를 왼쪽 20% 에 두고(뒤에 무슨 일이 있었는지 보는 게 목적) JUMP_BARS 봉만 보이게 확대
   const CURSOR_FRAC = 0.2;
   const JUMP_BARS = 240;
