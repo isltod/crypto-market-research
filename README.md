@@ -5,7 +5,7 @@
 
 | | |
 |---|---|
-| **데이터** | 바이낸스 공개 자료 5,700만 행 (2026년 12월 기준) |
+| **데이터** | 바이낸스 공개 자료 5,700만 행 (2026년 12월 기준). 용량이 커서 저장소에는 수집 도구와 목록만 있음 |
 | **공개한 연구** | 시장 구조 연구 1건, 버린 거래 아이디어 2건 |
 | **모의 거래** | 2026년 10월부터 차례로 시작한 전략 4개를 실제 돈 없이 시험 중 (규칙은 이 저장소에 싣지 않음) |
 
@@ -52,11 +52,18 @@
 | [`viewer/`](viewer) | 거래 시점을 차트 위에서 확인하는 웹 화면 (Node.js, DuckDB) |
 | [`reference/`](reference) | 설계와 데이터 규칙의 근거 |
 
-위 그림은 저장소에 든 결과 파일로 다시 그릴 수 있습니다.
+가격 데이터는 저장소에 없지만, 위 그림은 저장소에 든 결과 파일만으로 다시 그릴 수 있습니다.
 
 ```bash
 pip install -r requirements.txt
 python -X utf8 research/ceiling/exp/make_readme_figure.py
+```
+
+`viewer/` 화면에 차트를 띄우려면 바이낸스 공개 자료에서 가격 데이터를 먼저 받아야 합니다. 대표 연구 기간의 비트코인 1분봉은 이렇게 받습니다.
+
+```bash
+python -X utf8 platform/data/fetch_archive.py --symbol BTCUSDT --kind klines --interval 1m --start 2021-01-01 --end 2023-07-01
+cd viewer && npm ci && npm start
 ```
 
 ## 공개 범위
